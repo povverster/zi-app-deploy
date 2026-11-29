@@ -22,6 +22,9 @@ Planned work and development instructions are in [AGENTS.md](AGENTS.md).
 
 ### Changed
 
+- Updated local startup and disposable-test instructions for portfolio management
+  and its two-account browser check using the existing database setup.
+
 - Documented completed browser authentication/account creation and the isolated
   real-API acceptance runner, its temporary ports, DB ownership and cleanup rules.
   Portfolio UI is now the next shared stage. No Compose, production configuration,

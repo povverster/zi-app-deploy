@@ -78,8 +78,8 @@ full API/web Compose or investment workflows.
 
 ## Remaining development steps
 
-Current cross-repository priority (2026-10-16): portfolio UI in
-`zi-app-web`, whose foundation and authentication are complete. Follow its ordered product-screen
+Current cross-repository priority (2026-11-29): instruments and manual trade UI in
+`zi-app-web`. Foundation, authentication and portfolio screens are complete. Follow its ordered product-screen
 stages afterward. The API's user-configured
 tax reporting is implemented; specialist review is not a blocker for that product
 workflow. Infrastructure steps below remain unchanged and are not completed by
@@ -238,7 +238,7 @@ The API suite used only disposable test databases; the user's DB was not migrate
 
 For another AI: read all three AGENTS guides and the linked contract; do not
 repeat the superseded specialist-review/review-package step. Follow the shared
-portfolio-UI priority, preserve volumes and apply no user DB migration
+web roadmap, preserve volumes and apply no user DB migration
 without confirming the target. Commit/push only when requested.
 
 ## Frontend foundation handoff, 2026-10-05
@@ -275,4 +275,12 @@ Five real API browser cases, 66 web unit/component tests and 20 browser cases
 on both dev/preview passed. API locked restore and Release build passed.
 Remote CI, the full backend suite and production TLS/proxy acceptance were not
 rerun. This repo changed only documentation; Compose and personal DB/volumes
-remain unchanged. The next bounded shared stage is portfolio management UI.
+remain unchanged.
+
+## Portfolio UI handoff, 2026-11-29
+
+The [portfolio workspace](../zi-app-web/docs/portfolio-ui.md) uses the same local
+three-repository setup. Run `npm run test:api:real` from the web checkout with
+Docker running. This extends the existing disposable authentication harness to
+verify portfolio persistence and two-account isolation. The personal Compose
+database is independent of the harness. Continue with instrument and trade UI.
