@@ -22,6 +22,11 @@ Planned work and development instructions are in [AGENTS.md](AGENTS.md).
 
 ### Changed
 
+- Documented completed browser authentication/account creation and the isolated
+  real-API acceptance runner, its temporary ports, DB ownership and cleanup rules.
+  Portfolio UI is now the next shared stage. No Compose, production configuration,
+  personal services/volumes or user-database changes.
+
 - Documented the completed frontend foundation and three-terminal local startup
   workflow, read-only connection checks and isolated browser-test ports. Preserved
   existing local environment files and identified real login/CSRF acceptance as

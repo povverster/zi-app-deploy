@@ -127,10 +127,10 @@ Include these private records in backup/restore design. Tests migrated only
 disposable databases, not the user's database.
 
 User-configured reporting does not wait for the older specialist-review gate.
-Official forms remain separate; the web foundation is implemented and the next
-shared product stage is authentication UI.
+Official forms remain separate; web foundation/authentication are implemented.
+The next shared product stage is portfolio UI.
 
-## Run the local web foundation
+## Run the local web app
 
 The three repositories stay independent. Use separate terminals:
 
@@ -156,13 +156,20 @@ The three repositories stay independent. Use separate terminals:
 Open [http://localhost:5173](http://localhost:5173). The web server proxies /api
 and /health to the API on port **5050**; the browser uses a single origin.
 Select **Connection → Check connection** for read-only API/database health.
-Readiness does not prove the migration history or account login. Sign-in and
-investment screens are not implemented yet; real cookie/CSRF testing is next.
+Readiness does not prove the migration history or account login. Sign in with an
+existing account; super admins see **Create account**. No public registration or
+email invitation is available. Portfolio/trade/report screens are still pending.
 
 The shell also runs without the API or Docker and shows an unavailable state
 when a requested check fails. Its automated tests use isolated servers on
 **4173** and **5510**, not PostgreSQL; see the [web README](../zi-app-web/README.md).
-No Compose change, reset or new migration is needed for the web foundation.
+The separate `npm run test:auth:real` command in the web repo verifies actual
+cookies/CSRF using a temporary API on **5511**, web on **4174**, and a newly
+labelled disposable PostgreSQL DB on a random port. It applies migrations and
+creates generated test accounts only there, then removes its own fixture.
+Five real-API browser cases passed; see the
+[authentication acceptance/handoff](../zi-app-web/docs/authentication-ui.md).
+No personal DB migration, Compose change or volume reset is part of this stage.
 Vite dev/preview servers are local tools, not a production deployment.
 
 ## Repository ownership

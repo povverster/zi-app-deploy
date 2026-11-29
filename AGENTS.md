@@ -58,8 +58,14 @@ user-database migration were performed. Infrastructure milestones remain unchang
 
 Frontend-foundation handoff updated 2026-10-05: README now describes the three-
 terminal local workflow and web-only checks. The app shell is implemented in
-`zi-app-web`; real browser authentication is next. No Compose, volume, service
-configuration or database change was needed. Full local login acceptance remains open.
+`zi-app-web`. No Compose, volume, service configuration or database change was needed.
+The following authentication stage supersedes that stage's open login acceptance.
+
+Authentication handoff updated 2026-10-16: localized browser account access is
+implemented and five real API/CSRF browser cases passed with an isolated temporary
+API and disposable PostgreSQL container. Personal Compose volumes and services
+were not changed. This proves local proxy/authentication, not production TLS,
+full API/web Compose or investment workflows.
 
 - [x] Separate infrastructure Git repository and LF conventions.
 - [x] Local PostgreSQL Compose service: `postgres:18.6`, configurable local
@@ -72,8 +78,8 @@ configuration or database change was needed. Full local login acceptance remains
 
 ## Remaining development steps
 
-Current cross-repository priority (2026-10-05): authentication UI in
-`zi-app-web`, whose foundation is now complete. Follow its ordered product-screen
+Current cross-repository priority (2026-10-16): portfolio UI in
+`zi-app-web`, whose foundation and authentication are complete. Follow its ordered product-screen
 stages afterward. The API's user-configured
 tax reporting is implemented; specialist review is not a blocker for that product
 workflow. Infrastructure steps below remain unchanged and are not completed by
@@ -82,8 +88,9 @@ documentation updates. See the configured-tax migration handoff at the end.
 1. [ ] Complete local acceptance across all three repos. The README now documents
    database startup, controlled migration/bootstrap references, API start and
    frontend start. The web uses localhost:5173 with a same-origin proxy to 5050.
-   Real browser login/CSRF verification awaits the next authentication UI stage;
-   isolated frontend proxy tests do not satisfy it.
+   Real browser login/CSRF has passed through Vite using a disposable DB (see the
+   web authentication guide). Full investment-workflow/operational acceptance
+   remains pending; this milestone is not completed by authentication alone.
    Add optional API/web Compose services when useful without breaking the existing
    database-only workflow.
 2. [ ] Image build/publishing and production Compose: use API/web Dockerfiles from
@@ -231,7 +238,7 @@ The API suite used only disposable test databases; the user's DB was not migrate
 
 For another AI: read all three AGENTS guides and the linked contract; do not
 repeat the superseded specialist-review/review-package step. Follow the shared
-authentication-UI priority, preserve volumes and apply no user DB migration
+portfolio-UI priority, preserve volumes and apply no user DB migration
 without confirming the target. Commit/push only when requested.
 
 ## Frontend foundation handoff, 2026-10-05
@@ -242,8 +249,30 @@ npm 10.9.8, `npm ci` and `npm run dev` start its local app on port 5173.
 `API_PROXY_TARGET` is a web-server-only origin setting, defaulting to
 http://localhost:5050. Keep secrets out of browser VITE_* variables.
 
-The frontend test suite starts isolated loopback servers on 4173/5510; it neither
+The frontend stub suite starts isolated loopback servers on 4173/5510; it neither
 uses nor migrates PostgreSQL. Real backend connection checks are read-only and
 manual. A healthy DB check does not prove current migrations or account access.
 No frontend production Dockerfile, TLS proxy, container composition, secret/key
 persistence, release or deployment has been added.
+
+## Authentication UI handoff, 2026-10-16
+
+Read [web authentication decisions and next-stage brief](../zi-app-web/docs/authentication-ui.md).
+Login, session restoration, logout and super-admin account creation work in
+en/uk/ru. Same-origin cookie flags and CSRF remain intact. No new production
+configuration, services, secrets or schema changes were needed.
+
+Web `npm run test:auth:real` requires Docker, the sibling API SDK/tools and
+Playwright Chromium. It builds the API, reserves temporary loopback ports 5511
+(API) and 4174 (web), and creates a labelled `ziapp.auth-test` PostgreSQL container
+on a random loopback port. Only that DB is migrated/bootstrapped with generated
+test accounts. Cleanup checks exact container ownership before removing it and
+its anonymous volumes. It does not use the user's 5432 database or 5050 API.
+Do not run a blanket Docker prune/reset if a test is interrupted; inspect and
+remove only the identified test fixture. See the web guide for the full procedure.
+
+Five real API browser cases, 66 web unit/component tests and 20 browser cases
+on both dev/preview passed. API locked restore and Release build passed.
+Remote CI, the full backend suite and production TLS/proxy acceptance were not
+rerun. This repo changed only documentation; Compose and personal DB/volumes
+remain unchanged. The next bounded shared stage is portfolio management UI.
