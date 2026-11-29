@@ -78,8 +78,8 @@ full API/web Compose or investment workflows.
 
 ## Remaining development steps
 
-Current cross-repository priority (2026-11-29): instruments and manual trade UI in
-`zi-app-web`. Foundation, authentication and portfolio screens are complete. Follow its ordered product-screen
+Current cross-repository priority (2026-11-30): holdings and splits in
+`zi-app-web`. The [manual trading UI](../zi-app-web/docs/trading-ui.md) uses the existing API and PostgreSQL setup. Follow the web guide's ordered product-screen
 stages afterward. The API's user-configured
 tax reporting is implemented; specialist review is not a blocker for that product
 workflow. Infrastructure steps below remain unchanged and are not completed by
@@ -283,4 +283,8 @@ The [portfolio workspace](../zi-app-web/docs/portfolio-ui.md) uses the same loca
 three-repository setup. Run `npm run test:api:real` from the web checkout with
 Docker running. This extends the existing disposable authentication harness to
 verify portfolio persistence and two-account isolation. The personal Compose
-database is independent of the harness. Continue with instrument and trade UI.
+database is independent of the harness.
+
+## Manual trading handoff, 2026-11-30
+
+The same disposable harness exercises buys, sells, corrections, archive and cross-account isolation. The [trading guide](../zi-app-web/docs/trading-ui.md) includes the next holdings and splits stage. Continue using the existing local Compose service and migration procedure.

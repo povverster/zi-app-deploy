@@ -128,7 +128,7 @@ disposable databases, not the user's database.
 
 User-configured reporting does not wait for the older specialist-review gate.
 Official forms remain separate; web foundation/authentication are implemented.
-The web app also supports private portfolios. Instrument selection and manual trades are next.
+The web app supports private portfolios and [manual trading](../zi-app-web/docs/trading-ui.md). Holdings and splits are next.
 
 ## Run the local web app
 

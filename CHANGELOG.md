@@ -11,6 +11,8 @@ Planned work and development instructions are in [AGENTS.md](AGENTS.md).
 
 ### Added
 
+- Linked the manual trading handoff and documented how the disposable browser suite covers trading on the existing local setup.
+
 - Local PostgreSQL development service in `compose.dev.yml`, with configurable
   database settings and host port, a readiness health check, and persistent
   storage in the `postgres_data` volume.
