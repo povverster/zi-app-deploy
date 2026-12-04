@@ -11,6 +11,10 @@ Planned work and development instructions are in [AGENTS.md](AGENTS.md).
 
 ### Added
 
+- Documented annual report acceptance in the isolated web/API/PostgreSQL setup, including saved exports and recalculation after a corrected trade.
+
+- Documented the holdings and splits browser workflow and how the isolated test runner provides synthetic exchange rates for deterministic FIFO acceptance.
+
 - Linked the manual trading handoff and documented how the disposable browser suite covers trading on the existing local setup.
 
 - Local PostgreSQL development service in `compose.dev.yml`, with configurable

@@ -78,12 +78,7 @@ full API/web Compose or investment workflows.
 
 ## Remaining development steps
 
-Current cross-repository priority (2026-11-30): holdings and splits in
-`zi-app-web`. The [manual trading UI](../zi-app-web/docs/trading-ui.md) uses the existing API and PostgreSQL setup. Follow the web guide's ordered product-screen
-stages afterward. The API's user-configured
-tax reporting is implemented; specialist review is not a blocker for that product
-workflow. Infrastructure steps below remain unchanged and are not completed by
-documentation updates. See the configured-tax migration handoff at the end.
+The next shared stage is year-specific tax settings and configured tax report screens in `zi-app-web`. The [annual report handoff](../zi-app-web/docs/annual-report-ui.md) documents the completed portfolio/year draft workflow and disposable database tests. The existing PostgreSQL setup supports the report API and its browser tests. See the configured-tax migration handoff below.
 
 1. [ ] Complete local acceptance across all three repos. The README now documents
    database startup, controlled migration/bootstrap references, API start and
@@ -287,4 +282,8 @@ database is independent of the harness.
 
 ## Manual trading handoff, 2026-11-30
 
-The same disposable harness exercises buys, sells, corrections, archive and cross-account isolation. The [trading guide](../zi-app-web/docs/trading-ui.md) includes the next holdings and splits stage. Continue using the existing local Compose service and migration procedure.
+The same disposable harness exercises buys, sells, corrections, archive and cross-account isolation. See the [trading guide](../zi-app-web/docs/trading-ui.md).
+
+## Holdings and splits handoff, 2026-12-02
+
+The [holdings guide](../zi-app-web/docs/holdings-ui.md) covers split management and exact FIFO values. The [annual report guide](../zi-app-web/docs/annual-report-ui.md) covers immutable yearly drafts, signed gains and losses, and CSV/JSON downloads. Both browser fixtures seed exchange rates only in a newly created disposable PostgreSQL database.

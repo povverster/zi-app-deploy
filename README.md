@@ -128,7 +128,7 @@ disposable databases, not the user's database.
 
 User-configured reporting does not wait for the older specialist-review gate.
 Official forms remain separate; web foundation/authentication are implemented.
-The web app supports private portfolios and [manual trading](../zi-app-web/docs/trading-ui.md). Holdings and splits are next.
+The web app supports private portfolios, [manual trading](../zi-app-web/docs/trading-ui.md), [holdings and splits](../zi-app-web/docs/holdings-ui.md) and [saved annual portfolio drafts](../zi-app-web/docs/annual-report-ui.md). The next web stage adds configured taxes and year-specific settings.
 
 ## Run the local web app
 
