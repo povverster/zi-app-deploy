@@ -11,6 +11,8 @@ Planned work and development instructions are in [AGENTS.md](AGENTS.md).
 
 ### Added
 
+- Documented the 2025 annual preparation screen, its existing database migration and the disposable browser test that verifies portfolio coverage and saved exports after corrections.
+
 - Documented the completed year-specific tax screen tests, the existing migration they require and the patched .NET 10 runtime for the next API image build.
 
 - Documented annual report acceptance in the isolated web/API/PostgreSQL setup, including saved exports and recalculation after a corrected trade.
