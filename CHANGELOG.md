@@ -11,6 +11,8 @@ Planned work and development instructions are in [AGENTS.md](AGENTS.md).
 
 ### Added
 
+- Documented how to verify the performance example offline and where market-data storage, licensing and deployment decisions belong.
+
 - Documented the 2025 annual preparation screen, its existing database migration and the disposable browser test that verifies portfolio coverage and saved exports after corrections.
 
 - Documented the completed year-specific tax screen tests, the existing migration they require and the patched .NET 10 runtime for the next API image build.

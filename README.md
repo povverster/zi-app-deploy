@@ -132,6 +132,8 @@ The [web tax report guide](../zi-app-web/docs/configured-tax-ui.md) covers per-p
 
 For the next API image build, refresh the .NET 10 base images and verify the ASP.NET Core runtime is 10.0.16 or later. The sibling API now pins the patched Identity and EF package versions. [API changelog](../zi-app-api/CHANGELOG.md)
 
+Performance development starts with the [offline calculation and source assessment](../zi-app-api/docs/performance/portfolio-performance.md). The reference example requires neither a database nor market-data credentials. Initial close-data storage belongs in the API repo, with migration tests on disposable PostgreSQL.
+
 ## Run the local web app
 
 The three repositories stay independent. Use separate terminals:
