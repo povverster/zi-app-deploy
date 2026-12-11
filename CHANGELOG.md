@@ -11,6 +11,8 @@ Planned work and development instructions are in [AGENTS.md](AGENTS.md).
 
 ### Added
 
+- Documented the completed year-specific tax screen tests, the existing migration they require and the patched .NET 10 runtime for the next API image build.
+
 - Documented annual report acceptance in the isolated web/API/PostgreSQL setup, including saved exports and recalculation after a corrected trade.
 
 - Documented the holdings and splits browser workflow and how the isolated test runner provides synthetic exchange rates for deterministic FIFO acceptance.

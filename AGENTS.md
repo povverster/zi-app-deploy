@@ -78,7 +78,7 @@ full API/web Compose or investment workflows.
 
 ## Remaining development steps
 
-The next shared stage is year-specific tax settings and configured tax report screens in `zi-app-web`. The [annual report handoff](../zi-app-web/docs/annual-report-ui.md) documents the completed portfolio/year draft workflow and disposable database tests. The existing PostgreSQL setup supports the report API and its browser tests. See the configured-tax migration handoff below.
+The next shared stage is the separate [2025 annual preparation screen](../zi-app-api/docs/reports/annual-preparation-drafts.md). The [configured tax guide](../zi-app-web/docs/configured-tax-ui.md) records the completed settings and portfolio reports and the next acceptance scenarios. Existing PostgreSQL and the configured-tax migration support these screens. The ten real browser cases use a separate disposable database. For the API rebuild, use a patched ASP.NET Core 10.0.16 or later .NET 10 base image.
 
 1. [ ] Complete local acceptance across all three repos. The README now documents
    database startup, controlled migration/bootstrap references, API start and
