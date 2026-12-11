@@ -128,7 +128,7 @@ disposable databases, not the user's database.
 
 User-configured reporting does not wait for the older specialist-review gate.
 Official forms remain separate; web foundation/authentication are implemented.
-The [web tax report guide](../zi-app-web/docs/configured-tax-ui.md) covers selecting an annual FIFO draft and a year-specific rate revision, including on archived portfolios. The browser acceptance test runs against its own temporary PostgreSQL instance. The next screen uses the existing [2025 annual preparation API](../zi-app-api/docs/reports/annual-preparation-drafts.md).
+The [web tax report guide](../zi-app-web/docs/configured-tax-ui.md) covers per-portfolio rates and taxes. The [2025 annual preparation guide](../zi-app-web/docs/annual-preparation-ui.md) covers the separate summary across portfolios. Its browser acceptance creates and removes an isolated PostgreSQL instance and uses the existing annual preparation migration.
 
 For the next API image build, refresh the .NET 10 base images and verify the ASP.NET Core runtime is 10.0.16 or later. The sibling API now pins the patched Identity and EF package versions. [API changelog](../zi-app-api/CHANGELOG.md)
 

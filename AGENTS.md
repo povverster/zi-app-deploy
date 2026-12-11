@@ -78,7 +78,7 @@ full API/web Compose or investment workflows.
 
 ## Remaining development steps
 
-The next shared stage is the separate [2025 annual preparation screen](../zi-app-api/docs/reports/annual-preparation-drafts.md). The [configured tax guide](../zi-app-web/docs/configured-tax-ui.md) records the completed settings and portfolio reports and the next acceptance scenarios. Existing PostgreSQL and the configured-tax migration support these screens. The ten real browser cases use a separate disposable database. For the API rebuild, use a patched ASP.NET Core 10.0.16 or later .NET 10 base image.
+The [2025 annual preparation screen](../zi-app-web/docs/annual-preparation-ui.md) is complete. It uses the existing annual preparation migration and the same disposable PostgreSQL test setup. The next shared stage is portfolio performance and S&P 500 comparison. Agree on the historical data and calculation contract before adding any market-data service. For an API rebuild, use a patched ASP.NET Core 10.0.16 or later .NET 10 base image.
 
 1. [ ] Complete local acceptance across all three repos. The README now documents
    database startup, controlled migration/bootstrap references, API start and
