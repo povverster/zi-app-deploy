@@ -11,6 +11,8 @@ Planned work and development instructions are in [AGENTS.md](AGENTS.md).
 
 ### Added
 
+- Documented backup and migration procedures for private, revisioned portfolio cash statements.
+
 - Documented deployment and downgrade behavior for `AddDailyCloses` and the disposable database test.
 
 - Documented how to verify the performance example offline and where market-data storage, licensing and deployment decisions belong.
