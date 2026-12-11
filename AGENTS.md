@@ -78,7 +78,7 @@ full API/web Compose or investment workflows.
 
 ## Remaining development steps
 
-The [2025 annual preparation screen](../zi-app-web/docs/annual-preparation-ui.md) uses the existing PostgreSQL setup. The [performance contract](../zi-app-api/docs/performance/portfolio-performance.md) records the source assessment and offline fixture. Next, the API owns the close-data schema and its disposable migration tests. Keep the development environment provider-independent. Record actual storage/display permissions, history, secrets and attribution when a live source is chosen. For an API rebuild use ASP.NET Core 10.0.16 or a later .NET 10 servicing release.
+The [2025 annual preparation screen](../zi-app-web/docs/annual-preparation-ui.md) uses the existing PostgreSQL setup. The [performance contract](../zi-app-api/docs/performance/portfolio-performance.md) records the source assessment and offline fixture. The API migration `20261211202733_AddDailyCloses` creates daily close history. Its downgrade refuses to erase observations. Verification uses disposable PostgreSQL. The next backend stage is to confirm the return basis and record opening USD cash, external flows and dividend coverage. Keep the development environment provider-independent. Record actual storage/display permissions, history, secrets and attribution when a live source is chosen. For an API rebuild use ASP.NET Core 10.0.16 or a later .NET 10 servicing release.
 
 1. [ ] Complete local acceptance across all three repos. The README now documents
    database startup, controlled migration/bootstrap references, API start and
