@@ -11,6 +11,8 @@ Planned work and development instructions are in [AGENTS.md](AGENTS.md).
 
 ### Added
 
+- Documented the existing schema and timezone data used by the daily valuation API and the isolated performance tests.
+
 - Documented backup and migration procedures for private, revisioned portfolio cash statements.
 
 - Documented deployment and downgrade behavior for `AddDailyCloses` and the disposable database test.
