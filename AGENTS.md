@@ -20,6 +20,7 @@ keys must survive routine service restarts and deployments.
 
 ## Working agreement
 
+- When creating a branch, use `<type>/pvr-YYYYMMDD-<short-description>` with the local date of branch creation and a lowercase, hyphenated description. For example, `feat/pvr-20261212-staging-ci-cd`.
 - Inspect Git status, current Compose files, README, and related API/web contracts
   before changes. Preserve unrelated work and make one verifiable stage at a time.
 - Keep LF line endings and follow `.editorconfig` and `.gitattributes`.
