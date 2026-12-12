@@ -50,6 +50,9 @@ Planned work and development instructions are in [AGENTS.md](AGENTS.md).
 
 ### Changed
 
+- Upgraded development and staging to PostgreSQL 19.0. The default volume name stays the same. Existing version 18 installations require a [backup and restore](docs/04-postgresql-upgrade.md) into a new volume selected with `POSTGRES_VOLUME`.
+- Updated setup instructions for .NET 11, Node.js 26.15.0 and npm 12.2.3. The staging VM runs built images.
+- Added weekly Dependabot proposals for Compose and GitHub Actions and a [cross-project update checklist](docs/05-dependency-updates.md).
 - Pinned checkout in CI and staging to a release that runs on Node.js 24.
 
 - Updated local startup and disposable-test instructions for portfolio management
