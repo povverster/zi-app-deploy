@@ -134,6 +134,8 @@ For the next API image build, refresh the .NET 10 base images and verify the ASP
 
 Performance development starts with the [offline calculation and source assessment](../zi-app-api/docs/performance/portfolio-performance.md). The reference example requires neither a database nor market-data credentials. Apply `20261211202733_AddDailyCloses` after `AddConfiguredTaxReports` in the normal backed-up schema window. It creates an empty `daily_closes` table. Include revisions in backups. Downgrade refuses to drop a populated table. The API integration suite verifies upgrades and rollback on disposable PostgreSQL. The next migration, `20261211203520_AddPortfolioCashStatements`, adds owner-private opening cash, coverage and movement history. Back up both cash tables together with portfolios and instruments. Downgrade refuses to erase even a confirmed empty statement. Apply only to a confirmed, backed-up target. Compose needs no additional service or credentials.
 
+The [daily valuation API](../zi-app-api/docs/performance/portfolio-performance.md#daily-valuation-api) uses the same migrations. The API image already installs tzdata for exchange close times. Run `dotnet test ZiApp.sln -c Release --filter FullyQualifiedName~Performance` from `zi-app-api` with Docker running. The integration cases seed synthetic data in disposable PostgreSQL. A local database without closing observations will show price or benchmark gaps.
+
 ## Run the local web app
 
 The three repositories stay independent. Use separate terminals:
