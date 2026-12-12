@@ -8,7 +8,7 @@ import sys
 import tempfile
 
 OWNER = "povverster"
-SERVICES = ("infra", "api", "web")
+SERVICES = ("deploy", "api", "web")
 
 
 def require(condition, message):
@@ -45,9 +45,9 @@ def verify_artifact(service, run, record):
 
 
 def gh(service, *args):
-    token = os.environ["INFRA_TOKEN" if service == "infra" else "SOURCE_READ_TOKEN"]
+    token = os.environ["DEPLOY_TOKEN" if service == "deploy" else "SOURCE_READ_TOKEN"]
     require(token, "Missing repository read token")
-    env = {k: v for k, v in os.environ.items() if k not in ("SOURCE_READ_TOKEN", "INFRA_TOKEN")}
+    env = {k: v for k, v in os.environ.items() if k not in ("SOURCE_READ_TOKEN", "DEPLOY_TOKEN")}
     return subprocess.check_output(["gh", *args], env={**env, "GH_TOKEN": token})
 
 
@@ -67,7 +67,7 @@ def select(service, sha):
     run = runs[0]
     validate(service, sha, pulls, run)
     print(f"{service}: {sha} via CI run {run['id']} attempt {run['run_attempt']}", file=sys.stderr)
-    if service == "infra":
+    if service == "deploy":
         return sha
     with tempfile.TemporaryDirectory() as tmp:
         gh(service, "run", "download", str(run["id"]), "--repo", repository(service),
@@ -77,7 +77,7 @@ def select(service, sha):
 
 def main():
     heads = {s: head(s) for s in SERVICES}
-    require(heads["infra"] == os.environ["GITHUB_SHA"], "Infra changed. Start a fresh deployment.")
+    require(heads["deploy"] == os.environ["GITHUB_SHA"], "Deploy changed. Start a fresh deployment.")
     release = {s: select(s, heads[s]) for s in SERVICES}
     require(all(head(s) == heads[s] for s in SERVICES), "A merge intervened. Use the newer run.")
     print(json.dumps(release))
