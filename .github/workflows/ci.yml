@@ -16,4 +16,16 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Validate development Compose file
-        run: docker compose --env-file .env.example -f compose.dev.yml config
+        run: docker compose --env-file .env.example -f compose.dev.yml config --quiet
+
+      - name: Validate staging without secrets
+        env:
+          STAGING_DOMAIN: localhost
+          DB_ADMIN_PASSWORD: validation-only
+          DB_APP_PASSWORD: validation-only
+          API_IMAGE: zi-staging-check-api:local
+          WEB_IMAGE: zi-staging-check-web:local
+        run: |
+          docker compose --env-file staging.env.example -f compose.staging.yml config --quiet
+          for file in scripts/*.sh; do bash -n "$file"; done
+          PYTHONPATH=scripts python3 -B -m unittest discover -s tests -v

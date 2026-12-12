@@ -1,8 +1,15 @@
 # ZiApp Infrastructure: agent guide
 
+## Current handoff for staging, 2026-12-12
+
+- Start [here for the team workflow](docs/01-team-workflow.md). Make new changes on a short-lived branch from up-to-date `main` in each affected repository. Keep one PR per repo. Commit, push, create PRs or change GitHub settings only when requested. Never push directly to `main`.
+- Implemented PR checks and digest publication for reviewed web/API merges, infra validation and an opt-in staging deployment for all three merge paths. A new merge triggers the current verified set. Preserve exact PR, CI run, attempt and digest checks. Do not let callers supply mutable tags or shell commands. Maintain the separate installed copy of `scripts/receive.sh` as described in [operations](docs/03-operations.md).
+- Verified locally with both Compose configurations, shell syntax, workflow lint, ten policy and deployment tests, two non-root app image checks and [the isolated rehearsal](docs/03-operations.md#test-locally-without-a-server). Repeated migrations, HTTPS/CSRF, login, a restore into a separate database and session survival across API replacement passed. Personal databases and the existing development stack were outside the test.
+- **Next release step** — [part A](docs/02-ubuntu-staging.md#a-prepare-github-before-the-server-exists) covers PRs, branch rules and initial merged builds. The owner plans to provide a dedicated Ubuntu VM later. Leave `AUTO_STAGING_ENABLED` unset or false until the VM and secrets exist. Then follow parts B–G and verify real merged deployments, public TLS, account-to-report acceptance and recovery before inviting testers. No remote CI, public hosting or production verification is implied by the local rehearsal.
+
 ## Purpose and repository boundaries
 
-This repository owns local environments and eventual deployment operations for
+This repository owns local environments and staging deployment operations for
 ZiApp. Application source and Dockerfiles belong in the sibling
 [API](../zi-app-api/AGENTS.md) and [web](../zi-app-web/AGENTS.md) repositories.
 Keep the three repositories separate; deployment should compose their built images.
@@ -13,6 +20,7 @@ keys must survive routine service restarts and deployments.
 
 ## Working agreement
 
+- When creating a branch, use `<type>/pvr-YYYYMMDD-<short-description>` with the local date of branch creation and a lowercase, hyphenated description. For example, `feat/pvr-20261212-staging-ci-cd`.
 - Inspect Git status, current Compose files, README, and related API/web contracts
   before changes. Preserve unrelated work and make one verifiable stage at a time.
 - Keep LF line endings and follow `.editorconfig` and `.gitattributes`.
@@ -72,23 +80,23 @@ full API/web Compose or investment workflows.
   environment, persistent `postgres_data` volume, and readiness health check.
 - [x] `.env.example`, ignored local `.env`, and startup/stop documentation.
 - [x] CI validation of `compose.dev.yml`.
-- [ ] Full local API/web composition. The current Compose file runs PostgreSQL only.
+- [x] Disposable three-service rehearsal with `compose.staging.yml`. Keep `compose.dev.yml` database-only.
+- [x] Opt-in CI/CD and dedicated-VM instructions. Hosted verification is pending.
 - [ ] Production deployment, reverse proxy/TLS, backups/restore, monitoring,
   and persistent ASP.NET Core Data Protection keys.
 
 ## Remaining development steps
 
-The [2025 annual preparation screen](../zi-app-web/docs/annual-preparation-ui.md) uses the existing PostgreSQL setup. The [performance contract](../zi-app-api/docs/performance/portfolio-performance.md) records the source assessment and offline fixture. The API migration `20261211202733_AddDailyCloses` creates daily close history. Its downgrade refuses to erase observations. Verification uses disposable PostgreSQL. Apply `20261211203520_AddPortfolioCashStatements` after `AddDailyCloses` in a controlled migration window. Include `portfolio_cash_statements` and `portfolio_cash_movements` in private backups. The cash migration was exercised only on disposable PostgreSQL. The [daily valuation API](../zi-app-api/docs/performance/portfolio-performance.md#daily-valuation-api) reads the existing schema. Ensure the runtime can resolve `America/New_York` using the existing tzdata package. The `fixture` source is synthetic. The [web performance workspace](../zi-app-web/docs/performance-ui.md) is implemented. Its real browser tests use disposable PostgreSQL. The [web release checks](../zi-app-web/docs/release-checks.md) cover the account-to-report journey. Next, coordinate the production web image, then test same-origin routing and TLS with the packaged app. Keep the development environment provider-independent. Record actual storage/display permissions, history, secrets and attribution when a live source is chosen. For an API rebuild use ASP.NET Core 10.0.16 or a later .NET 10 servicing release.
+The [2025 annual preparation screen](../zi-app-web/docs/annual-preparation-ui.md) uses the existing PostgreSQL setup. The [performance contract](../zi-app-api/docs/performance/portfolio-performance.md) records the source assessment and offline fixture. The API migration `20261211202733_AddDailyCloses` creates daily close history. Its downgrade refuses to erase observations. Verification uses disposable PostgreSQL. Apply `20261211203520_AddPortfolioCashStatements` after `AddDailyCloses` in a controlled migration window. Include `portfolio_cash_statements` and `portfolio_cash_movements` in private backups. The cash migration was exercised only on disposable PostgreSQL. The [daily valuation API](../zi-app-api/docs/performance/portfolio-performance.md#daily-valuation-api) reads the existing schema. Ensure the runtime can resolve `America/New_York` using the existing tzdata package. The `fixture` source is synthetic. The [web performance workspace](../zi-app-web/docs/performance-ui.md) is implemented. Its real browser tests use disposable PostgreSQL. The [web release checks](../zi-app-web/docs/release-checks.md) cover the account-to-report journey. The packaged web image and local same-origin HTTPS rehearsal passed. Next, verify the first real staging deployment when the VM is available. Keep the development environment provider-independent. Record actual storage/display permissions, history, secrets and attribution when a live source is chosen. For an API rebuild use ASP.NET Core 10.0.16 or a later .NET 10 servicing release.
 
 1. [ ] Complete local acceptance across all three repos. The README now documents
    database startup, controlled migration/bootstrap references, API start and
    frontend start. The web uses localhost:5173 with a same-origin proxy to 5050.
    Browser acceptance covers login/CSRF, trades, rate resolution, the two
    portfolio reports and annual preparation on disposable PostgreSQL. Local
-   Compose and production operations still need separate verification.
-   Add optional API/web Compose services when useful without breaking the existing
-   database-only workflow.
-2. [ ] Image build/publishing and production Compose: use API/web Dockerfiles from
+   HTTPS rehearsal covers login and recovery. Check the complete report journey
+   through public staging separately. Preserve the local database-only workflow.
+2. [ ] Verify hosted image publication and staging rollout. For future production use API/web Dockerfiles from
    their source repos, versioned release images, runtime secrets, health checks,
    and persistent storage. Verify the composed app in a disposable environment.
 3. [ ] Reverse proxy and TLS: same-origin web/API routing, certificate renewal,
@@ -106,7 +114,7 @@ The [2025 annual preparation screen](../zi-app-web/docs/annual-preparation-ui.md
 7. [ ] Monitoring and alerts: service/database health, useful logs without secrets,
    disk/storage capacity, backup failures, and certificate expiry.
 8. [ ] Production acceptance: verify user isolation, login/logout/CSRF, portfolio
-   and reporting workflows once implemented, restore/recovery, and operational
+   and reporting workflows, restore/recovery, and operational
    handoff documentation before releasing access to other users.
 
 Steps 3-7 are release prerequisites, not evidence that production is already ready.
