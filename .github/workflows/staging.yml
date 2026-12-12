@@ -2,7 +2,7 @@ name: Deploy staging
 on:
   workflow_dispatch:
   workflow_run:
-    workflows: [Infrastructure CI]
+    workflows: [Deployment CI]
     branches: [main]
     types: [completed]
 
@@ -19,7 +19,7 @@ concurrency:
 jobs:
   deploy:
     if: >-
-      github.repository == 'povverster/zi-app-infra' &&
+      github.repository == 'povverster/zi-app-deploy' &&
       github.ref == 'refs/heads/main' &&
       (github.event_name == 'workflow_dispatch' ||
        (vars.AUTO_STAGING_ENABLED == 'true' &&
@@ -35,7 +35,7 @@ jobs:
           ENABLED: ${{ vars.AUTO_STAGING_ENABLED }}
         run: |
           if [ "$ENABLED" != true ]; then
-            echo '::error::Staging is disabled in zi-app-infra'
+            echo '::error::Staging is disabled in zi-app-deploy'
             exit 1
           fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -44,7 +44,7 @@ jobs:
       - name: Verify merged heads, successful CI and exact image evidence
         env:
           SOURCE_READ_TOKEN: ${{ secrets.SOURCE_READ_TOKEN }}
-          INFRA_TOKEN: ${{ github.token }}
+          DEPLOY_TOKEN: ${{ github.token }}
         run: python3 scripts/release.py > "$RUNNER_TEMP/release.json"
       - name: Send verified release to the dedicated Ubuntu VM
         env:

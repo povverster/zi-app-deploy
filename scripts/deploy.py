@@ -8,12 +8,13 @@ import sys
 import time
 
 from release import repository, require
+from backup import backup
 
 
 def validate_release(release, checkout):
-    require(set(release) == {"infra", "web", "api"}, "Unexpected release fields")
-    require(release["infra"] == checkout and re.fullmatch("[a-f0-9]{40}", checkout),
-            "Wrong infrastructure checkout")
+    require(set(release) == {"deploy", "web", "api"}, "Unexpected release fields")
+    require(release["deploy"] == checkout and re.fullmatch("[a-f0-9]{40}", checkout),
+            "Wrong deployment checkout")
     for service in ("web", "api"):
         prefix = f"ghcr.io/{repository(service)}@sha256:"
         require(re.fullmatch(re.escape(prefix) + "[a-f0-9]{64}", release[service]),
@@ -49,18 +50,6 @@ def check_site(domain):
     raise RuntimeError("HTTPS, database readiness, SPA or antiforgery check failed")
 
 
-def backup(compose, directory):
-    directory.mkdir(mode=0o700, exist_ok=True)
-    path = directory / f"{time.time_ns()}.dump"
-    partial = path.with_suffix(".partial")
-    with partial.open("xb") as output:
-        compose("exec", "-T", "db", "pg_dump", "-U", "postgres", "-Fc", "ziapp_staging", stdout=output)
-    with partial.open("rb") as source:
-        compose("exec", "-T", "db", "pg_restore", "--list", stdin=source, stdout=subprocess.DEVNULL)
-    partial.replace(path)
-    print(f"Saved pre-migration backup: {path.name}", flush=True)
-
-
 def deploy(release, root):
     settings = root / "staging.env"
     domain = hostname(settings)
@@ -71,7 +60,7 @@ def deploy(release, root):
     env = dict(os.environ, API_IMAGE=release["api"], WEB_IMAGE=release["web"])
 
     def compose(*args, **kwargs):
-        subprocess.run(["docker", "compose", "-p", "ziapp-staging", "--env-file", str(settings),
+        return subprocess.run(["docker", "--context", "default", "compose", "-p", "ziapp-staging", "--env-file", str(settings),
                         "-f", "compose.staging.yml", *args], check=True, env=env, **kwargs)
 
     compose("config", "--quiet")
@@ -79,7 +68,7 @@ def deploy(release, root):
     compose("up", "-d", "--wait", "--wait-timeout", "100", "db")
     if release["api"] != previous.get("api"):
         compose("stop", "api")
-        backup(compose, root / "backups")
+        backup(compose, root / "backups", domain, "pre-migration")
         compose("run", "--rm", "--no-deps", "-T", "api", "--migrate")
     compose("up", "-d", "--pull", "never")
     check_site(domain)
