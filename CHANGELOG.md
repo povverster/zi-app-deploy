@@ -11,6 +11,8 @@ Planned work and development instructions are in [AGENTS.md](AGENTS.md).
 
 ### Added
 
+- Documented the isolated web release checks for desktop and mobile, including built frontend acceptance against the real API. Existing Compose services and volumes are unchanged.
+
 - Documented isolated testing of the cash editor and synthetic S&P 500 comparison using the existing PostgreSQL setup.
 
 - Documented the existing schema and timezone data used by the daily valuation API and the isolated performance tests.
