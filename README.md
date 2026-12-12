@@ -10,6 +10,8 @@ Local development and deployment configuration for Zorjd Investments.
 | Protect the three main branches now and connect an Ubuntu VM later | [2. One-time setup for GitHub and Ubuntu](docs/02-ubuntu-staging.md) |
 | Try the full stack without a server, check a deployment or recover from a failure | [3. Local checks and staging operations](docs/03-operations.md) |
 | Run only the local development database | [Start local PostgreSQL](#start-local-postgresql) below |
+| Move local data from PostgreSQL 18 to 19 | [4. Back up and upgrade PostgreSQL](docs/04-postgresql-upgrade.md) |
+| Review dependency updates and keep the projects in sync | [5. Dependency checklist](docs/05-dependency-updates.md) |
 
 Work on a new branch, review the pull request and merge it into `main`. GitHub reruns checks and publishes the web or API image when applicable. Once enabled, staging verifies all three repositories and updates the test site with the exact tested images.
 
@@ -25,6 +27,8 @@ zorjd-investments/
 ```
 
 ## Start local PostgreSQL
+
+**Existing version 18 database?** Read the [upgrade guide](docs/04-postgresql-upgrade.md) before starting PostgreSQL 19.0. The old volume must be backed up and restored to a separate volume. The steps below are for new or already upgraded setups.
 
 Create your untracked local environment file once:
 
@@ -143,7 +147,7 @@ User-configured reporting does not wait for the older specialist-review gate.
 Official forms remain separate; web foundation/authentication are implemented.
 The [web tax report guide](../zi-app-web/docs/configured-tax-ui.md) covers per-portfolio rates and taxes. The [2025 annual preparation guide](../zi-app-web/docs/annual-preparation-ui.md) covers the separate summary across portfolios. Its browser acceptance creates and removes an isolated PostgreSQL instance and uses the existing annual preparation migration.
 
-For the next API image build, refresh the .NET 10 base images and verify the ASP.NET Core runtime is 10.0.16 or later. The sibling API now pins the patched Identity and EF package versions. [API changelog](../zi-app-api/CHANGELOG.md)
+The API uses .NET 11. Check the SDK against the API repository's `global.json` and use matching 11.0 base images. [API changelog](../zi-app-api/CHANGELOG.md)
 
 Performance development starts with the [offline calculation and source assessment](../zi-app-api/docs/performance/portfolio-performance.md). The reference example requires neither a database nor market-data credentials. Apply `20261211202733_AddDailyCloses` after `AddConfiguredTaxReports` in the normal backed-up schema window. It creates an empty `daily_closes` table. Include revisions in backups. Downgrade refuses to drop a populated table. The API integration suite verifies upgrades and rollback on disposable PostgreSQL. The next migration, `20261211203520_AddPortfolioCashStatements`, adds owner-private opening cash, coverage and movement history. Back up both cash tables together with portfolios and instruments. Downgrade refuses to erase even a confirmed empty statement. Apply only to a confirmed, backed-up target. Compose needs no additional service or credentials.
 
@@ -167,7 +171,8 @@ The three repositories stay independent. Use separate terminals:
    dotnet run --project src/ZiApp.Api --launch-profile http
    ```
 
-3. **Web**, in `zi-app-web`, using Node 22.23.2 and npm 10.9.8:
+3. **Web** — In `zi-app-web`, follow the [web setup guide](https://github.com/povverster/zi-app-web/blob/main/README.md#start-locally)
+   to select Node.js 26.15.0 and npm 12.2.3. Then start the web app.
 
    ```powershell
    npm ci
