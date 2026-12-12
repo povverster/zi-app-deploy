@@ -11,6 +11,8 @@ Planned work and development instructions are in [AGENTS.md](AGENTS.md).
 
 ### Added
 
+- Documented isolated testing of the cash editor and synthetic S&P 500 comparison using the existing PostgreSQL setup.
+
 - Documented the existing schema and timezone data used by the daily valuation API and the isolated performance tests.
 
 - Documented backup and migration procedures for private, revisioned portfolio cash statements.
