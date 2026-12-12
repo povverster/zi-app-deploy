@@ -2,7 +2,7 @@
 
 ## When an update appears
 
-Each repository has a `.github/dependabot.yml` file. After it reaches `main`,
+Each of the four repositories has a `.github/dependabot.yml` file. After it reaches `main`,
 [Dependabot version updates](https://docs.github.com/en/code-security/dependabot/dependabot-version-updates/configuring-dependabot-version-updates)
 check supported manifests weekly on Mondays. Minor and patch versions are grouped
 by ecosystem. Review major versions individually. There is no automatic merge.
@@ -17,8 +17,7 @@ by ecosystem. Review major versions individually. There is no automatic merge.
    [isolated rehearsal](03-operations.md#test-locally-without-a-server).
    Include the versions, results, remaining constraints and recovery steps in the PR.
 4. Wait for green checks and a review. Merge only the tested set. Verify the
-   resulting build and image publication. Keep automatic staging off until
-   the VM is configured. A successful merge does not release to production.
+   resulting build and image publication. Follow the [staging verification steps](02-ci-cd-setup-step-by-step.md#14-enable-and-test-automatic-deployment). A successful merge does not release to production.
 
 ## What to check together
 
@@ -26,7 +25,7 @@ by ecosystem. Review major versions individually. There is no automatic merge.
 | --- | --- | --- |
 | Web | `package.json`, `package-lock.json`, `.nvmrc`, Node.js and Caddy in `Dockerfile`, npm in `ci.yml`, React and React DOM together | `npm ci`, `npm outdated`, `npm audit`, `npm run check` and the [browser release checks](https://github.com/povverster/zi-app-web/blob/main/docs/release-checks.md) |
 | API | `global.json`, both Docker base images, project references, lockfiles, `dotnet-tools.json`, EF Core and the Npgsql provider | `dotnet tool restore`, `dotnet restore ZiApp.sln --locked-mode`, `dotnet list ZiApp.sln package --outdated`, `dotnet list ZiApp.sln package --vulnerable --include-transitive` and [API checks](https://github.com/povverster/zi-app-api/blob/main/docs/ci-cd.md) |
-| PostgreSQL | `compose.dev.yml`, `compose.staging.yml`, API `ApiFixture.PostgresImage` and web `tests/real-api/run.mjs` | Verify both Compose files, the API tests and real browser tests with disposable databases. For major updates rehearse [backup and restore](04-postgresql-upgrade.md) before any cutover. |
+| PostgreSQL | `zi-app-db/docker-compose.yml`, `zi-app-deploy/compose.staging.yml`, API `ApiFixture.PostgresImage` and web `tests/real-api/run.mjs` | Verify both Compose files, the API tests and real browser tests with disposable databases. For major updates rehearse [backup and restore](https://github.com/povverster/zi-app-db/blob/main/docs/04-postgresql-upgrade.md) before any cutover. |
 | GitHub Actions | Pinned action commit and its release comment in every workflow | Check the upstream stable release, run workflow lint, then review hosted PR logs. Action runtime versions and the app build tools can differ. |
 
 Check these files manually when a stable release is announced or a security
