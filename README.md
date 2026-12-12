@@ -2,6 +2,19 @@
 
 Local development and deployment configuration for Zorjd Investments.
 
+## Where to start
+
+| I want to… | Read |
+| --- | --- |
+| Make a change, open my first pull request or see whether it reached the test site | [1. Everyday team workflow](docs/01-team-workflow.md) |
+| Protect the three main branches now and connect an Ubuntu VM later | [2. One-time setup for GitHub and Ubuntu](docs/02-ubuntu-staging.md) |
+| Try the full stack without a server, check a deployment or recover from a failure | [3. Local checks and staging operations](docs/03-operations.md) |
+| Run only the local development database | [Start local PostgreSQL](#start-local-postgresql) below |
+
+Work on a new branch, review the pull request and merge it into `main`. GitHub reruns checks and publishes the web or API image when applicable. Once enabled, staging verifies all three repositories and updates the test site with the exact tested images.
+
+**Before the VM exists**, leave `AUTO_STAGING_ENABLED` off in all three repos. You can use CI and publish images without a server. There is no production release job. The staging Compose file has its own project, database and volumes. Keep real financial data out of staging.
+
 The application source stays in sibling repositories:
 
 ```text
@@ -182,6 +195,4 @@ Vite dev/preview servers are local tools, not a production deployment.
 
 ## Repository ownership
 
-This repository will eventually own production composition, reverse proxy, TLS,
-backups, monitoring, and deployment configuration. API and web Dockerfiles remain
-in their respective source repositories.
+This repository owns [staging Compose](compose.staging.yml), [release verification](scripts/release.py) and the [deployment workflow](.github/workflows/staging.yml). Web owns Caddy and its image. API owns its image and EF migrations. Production configuration, monitoring, scheduled off-host backups and operational acceptance are separate work.

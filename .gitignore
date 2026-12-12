@@ -1,1 +1,8 @@
 .env
+.env.*
+!.env.example
+staging.env
+*.dump
+__pycache__/
+*.pyc
+release.json
