@@ -136,6 +136,8 @@ Performance development starts with the [offline calculation and source assessme
 
 The [daily valuation API](../zi-app-api/docs/performance/portfolio-performance.md#daily-valuation-api) uses the same migrations. The API image already installs tzdata for exchange close times. Run `dotnet test ZiApp.sln -c Release --filter FullyQualifiedName~Performance` from `zi-app-api` with Docker running. The integration cases seed synthetic data in disposable PostgreSQL. A local database without closing observations will show price or benchmark gaps.
 
+Run `npm run test:api:real` in the sibling web checkout with Docker for the [performance UI example](../zi-app-web/docs/performance-ui.md). The harness seeds prices and index levels only in a disposable database and removes it after verification. No additional services, migrations or provider credentials are required for this UI change.
+
 ## Run the local web app
 
 The three repositories stay independent. Use separate terminals:
