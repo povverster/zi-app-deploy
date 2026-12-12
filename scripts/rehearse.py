@@ -1,4 +1,4 @@
-"""Run from the infra root. Uses a unique project, generated accounts and local images only."""
+"""Run from the deploy root. Uses a unique project, generated accounts and local images only."""
 import http.cookiejar
 import json
 import os
@@ -10,7 +10,7 @@ import tempfile
 import time
 import urllib.request
 
-from deploy import backup
+from backup import backup, restore
 
 
 def main():
@@ -81,18 +81,33 @@ def main():
             raise RuntimeError("Missing secure authentication cookie")
         print("Passed HTTPS, deep link, health, CSRF and login", flush=True)
         def run(*args, **kwargs):
-            subprocess.run([*base, *args], env=env, check=True, **kwargs)
+            return subprocess.run([*base, *args], env=env, check=True, **kwargs)
         with tempfile.TemporaryDirectory() as tmp:
-            backup(run, Path(tmp))
-            compose("exec", "-T", "db", "createdb", "-U", "postgres", "restore_check")
-            with next(Path(tmp).glob("*.dump")).open("rb") as source:
-                run("exec", "-T", "db", "pg_restore", "-U", "postgres", "--exit-on-error",
-                    "-d", "restore_check", stdin=source)
-            restored = compose("exec", "-T", "db", "psql", "-U", "postgres", "-d", "restore_check",
-                               "-Atc", "SELECT email FROM auth_users")
-            if restored.decode().strip() != login["email"]:
-                raise RuntimeError("Test account missing from restored backup")
-            print("Restored backup and verified test account in separate database")
+            folder = backup(run, Path(tmp), "localhost")
+            restore(run, folder, "localhost")
+            recovery = [*base]
+            recovery[recovery.index("-p") + 1] = project + "-restore"
+
+            def isolated(*parts, **kwargs):
+                return subprocess.run([*recovery, *parts], check=True, env=env, **kwargs)
+
+            try:
+                isolated("up", "-d", "--wait", "db")
+                restore(isolated, folder, "localhost", confirm=True)
+                email = isolated("exec", "-T", "db", "psql", "-U", "ziapp", "-d", "ziapp_staging",
+                                 "-Atc", "SELECT email FROM auth_users", stdout=subprocess.PIPE)
+                if email.stdout.decode().strip() != login["email"]:
+                    raise RuntimeError("Restored account missing or unreadable by application")
+                try:
+                    restore(isolated, folder, "localhost", confirm=True)
+                except ValueError as exc:
+                    if "empty" not in str(exc):
+                        raise
+                else:
+                    raise RuntimeError("Second restore should have been refused")
+                print("Restored account in a separate stack. Populated target refused.")
+            finally:
+                isolated("down", "--volumes", "--timeout", "10")
         env.update(BOOTSTRAP_ENABLED="false", BOOTSTRAP_PASSWORD="", BOOTSTRAP_EMAIL="")
         compose("up", "-d", "--force-recreate", "--no-deps", "api")
         ready()

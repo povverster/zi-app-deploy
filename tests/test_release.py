@@ -5,6 +5,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+import backup
 import deploy
 import release
 
@@ -18,10 +19,16 @@ RUN = {"id": 100, "run_attempt": 2, "path": ".github/workflows/ci.yml",
        "repository": {"full_name": REPO}}
 RECORD = {"image": "ghcr.io/" + REPO + "@sha256:" + "b" * 64, "run": "100",
           "attempt": "2", "sha": SHA}
-PAYLOAD = {"api": RECORD["image"], "web": RECORD["image"].replace("-api", "-web"), "infra": SHA}
+PAYLOAD = {"api": RECORD["image"], "web": RECORD["image"].replace("-api", "-web"), "deploy": SHA}
 
 
 class ReleaseChecks(unittest.TestCase):
+    def test_deploy_is_the_third_release_repository(self):
+        self.assertEqual(set(release.SERVICES), {"api", "web", "deploy"})
+        self.assertEqual(release.repository("deploy"), "povverster/zi-app-deploy")
+        with self.assertRaises(ValueError):
+            release.repository("db")
+
     def test_matching_main_push(self):
         release.validate("api", SHA, [PULL], RUN)
         self.assertEqual(RECORD["image"], release.verify_artifact("api", RUN, RECORD))
@@ -47,7 +54,7 @@ class ReleaseChecks(unittest.TestCase):
                 release.verify_artifact("api", RUN, {**RECORD, **change})
 
     def test_vm_rejects_wrong_checkout_or_input(self):
-        for change in ({"infra": "c" * 40}, {"command": "untrusted"}, {"api": PAYLOAD["web"]}):
+        for change in ({"deploy": "c" * 40}, {"command": "untrusted"}, {"api": PAYLOAD["web"]}):
             with self.assertRaises(ValueError):
                 deploy.validate_release({**PAYLOAD, **change}, SHA)
 
@@ -77,6 +84,29 @@ class VmChecks(unittest.TestCase):
         self.assertFalse(any("--migrate" in call.args[0] for call in self.run.call_args_list))
         self.assertEqual(json.loads(self.current.read_text()), candidate)
         self.assertEqual(json.loads((self.root / "previous.json").read_text()), PAYLOAD)
+
+    def test_api_change_reads_server_details_and_archives_before_migration(self):
+        self.hostname.return_value = "stage.ziapp.test"
+        self.backup.side_effect = backup.backup
+
+        def run(cmd, **options):
+            if "psql" in cmd:
+                return subprocess.CompletedProcess(cmd, 0, stdout=b"ziapp_staging|190000|8192|f\n")
+            if "pg_dump" in cmd:
+                options["stdout"].write(b"synthetic dump")
+            if "pg_restore" in cmd:
+                self.assertEqual(options["stdin"].read(), b"synthetic dump")
+            return subprocess.CompletedProcess(cmd, 0)
+
+        self.run.side_effect = run
+        candidate = dict(PAYLOAD, api=PAYLOAD["api"].replace("b"*64, "a"*64))
+        deploy.deploy(candidate, self.root)
+        events = [event for call in self.run.call_args_list for event in call.args[0]
+                  if event in ("stop", "pg_dump", "pg_restore", "--migrate")]
+        self.assertEqual(events, ["stop", "pg_dump", "pg_restore", "--migrate"])
+        manifest, = (self.root / "backups").glob("*/manifest.json")
+        self.assertEqual(json.loads(manifest.read_text())["purpose"], "pre-migration")
+        self.assertEqual(json.loads(self.current.read_text()), candidate)
 
     def test_backup_failure_prevents_migration(self):
         self.backup.side_effect = OSError("failed")

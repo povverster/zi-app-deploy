@@ -1,6 +1,6 @@
 # Changelog
 
-Notable changes to ZiApp infrastructure are recorded here, using the
+Notable changes to ZiApp deployment are recorded here, using the
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format.
 
 The initial entries summarize completed development work from Git history.
@@ -11,9 +11,12 @@ Planned work and development instructions are in [AGENTS.md](AGENTS.md).
 
 ### Added
 
+- Added a [complete GitHub and Ubuntu CI/CD tutorial](docs/02-ci-cd-setup-step-by-step.md), an [operator reference](docs/02-ubuntu-staging.md), separate [repository migration instructions](docs/07-repository-transition.md) and a [backup and recovery tutorial](docs/06-backup-and-restore.md).
+- Added manual staging backups with optional retention, manifests and checksums. Recovery checks the complete archive by default and requires explicit confirmation and an empty target to restore. The rehearsal now tests a second PostgreSQL stack and refusal to overwrite restored data.
+
 - Added a pull request template for review steps, test results and related changes across repositories.
 
-- Added [step-by-step instructions](docs/01-team-workflow.md) for reviewed changes across three repositories, Ubuntu setup, verification and recovery. Automatic staging stays disabled until configured.
+- Added [step-by-step instructions](docs/01-team-workflow.md) for reviewed changes across the release repositories, Ubuntu setup, verification and recovery. Automatic staging stays disabled until configured.
 - Added a staging deployment workflow that checks merged commits, successful CI and exact GHCR image digests before requesting a restricted SSH deployment. Staging includes same-origin HTTPS, persistent keys, a private PostgreSQL database, pre-migration backups and health checks.
 - Added release policy tests and a disposable rehearsal for HTTPS login, repeated migrations, database restore and session persistence. Local development Compose remains database-only.
 
@@ -39,7 +42,7 @@ Planned work and development instructions are in [AGENTS.md](AGENTS.md).
 
 - Linked the manual trading handoff and documented how the disposable browser suite covers trading on the existing local setup.
 
-- Local PostgreSQL development service in `compose.dev.yml`, with configurable
+- Original local PostgreSQL development service (now in `zi-app-db/docker-compose.yml`), with configurable
   database settings and host port, a readiness health check, and persistent
   storage in the `postgres_data` volume.
 - Development environment template, an ignored local `.env` file, and
@@ -50,7 +53,11 @@ Planned work and development instructions are in [AGENTS.md](AGENTS.md).
 
 ### Changed
 
-- Upgraded development and staging to PostgreSQL 19.0. The default volume name stays the same. Existing version 18 installations require a [backup and restore](docs/04-postgresql-upgrade.md) into a new volume selected with `POSTGRES_VOLUME`.
+- Renamed the repository to `zi-app-deploy`. Update the Git remote and use the VM checkout `~/zi-staging/deploy`. The release payload uses `deploy`. Install the matching receiver before activation. Only API, web and deployment participate in staging.
+- Moved the developer database, ignored local settings and upgrade guide to `zi-app-db`. Preserve the existing `.env` and volume when following the [transition instructions](docs/07-repository-transition.md). Deployment CI validates staging. Local database CI checks developer database persistence separately.
+- Pre-migration backups now use the same verified archive folders and exclusive lock as manual operations. Preserve any older bare dump separately.
+
+- Upgraded development and staging to PostgreSQL 19.0. The default volume name stays the same. Existing version 18 installations require a [backup and restore](https://github.com/povverster/zi-app-db/blob/main/docs/04-postgresql-upgrade.md) into a new volume selected with `POSTGRES_VOLUME`.
 - Updated setup instructions for .NET 11, Node.js 26.15.0 and npm 12.2.3. The staging VM runs built images.
 - Added weekly Dependabot proposals for Compose and GitHub Actions and a [cross-project update checklist](docs/05-dependency-updates.md).
 - Pinned checkout in CI and staging to a release that runs on Node.js 24.

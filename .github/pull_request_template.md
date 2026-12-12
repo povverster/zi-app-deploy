@@ -14,8 +14,8 @@
 
 - [ ] The PR targets `main` from a separate branch.
 - [ ] I reviewed the changed files for secrets and private data.
-- [ ] I checked the impact on existing volumes, permissions, deployment credentials and the local development stack.
+- [ ] I checked the impact on existing volumes, permissions, deployment credentials and backup and restore operations.
 - [ ] I updated the relevant guides, AGENTS.md and Unreleased notes where needed.
 - [ ] Required checks passed and review comments are resolved.
 
-[How to follow the deployment](https://github.com/povverster/zi-app-infra/blob/main/docs/01-team-workflow.md)
+[How to follow the deployment](https://github.com/povverster/zi-app-deploy/blob/main/docs/01-team-workflow.md)

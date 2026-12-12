@@ -1,6 +1,6 @@
 # Getting one change onto the test site
 
-**Start here if you write code, change text or review a pull request.** Only the person setting up the server needs the [Ubuntu guide](02-ubuntu-staging.md). If a deployment is red, use the [recovery guide](03-operations.md).
+**Start here if you write code, change text or review a pull request.** Only the person setting up the server needs the [CI/CD setup tutorial](02-ci-cd-setup-step-by-step.md). If a deployment is red, use the [recovery guide](03-operations.md).
 
 ## What happens to my change?
 
@@ -18,7 +18,7 @@ Short-lived branch → pull request → green checks → review → merge into m
 
 | Word | Meaning here |
 | --- | --- |
-| Repository (repo) | One project's files and their history. Each of the three has its own branches and pull requests. |
+| Repository (repo) | One project's files and their history. Each of the four has its own branches and pull requests. |
 | Branch | A named line of work. `main` is the shared version. Use a new branch for each task, including docs. |
 | Commit / push | Save a change in local Git / send those commits to GitHub. Pushing your branch does not put it on the site. |
 | Pull request (PR) / merge | Ask to include your work / accept it into `main`. A reviewer can ask for edits first. |
@@ -27,7 +27,7 @@ Short-lived branch → pull request → green checks → review → merge into m
 | CD / staging | Automatic delivery to a separate test website for the team, using made-up data. Staging is an environment. There is no `staging` Git branch. |
 | Production | The live site for real users. This setup has no production deployment. |
 
-**Before there is a server**, PRs and checks work on GitHub. A successful app merge can already publish a package. The request to update staging is skipped while the switches are off. There is no test URL yet. **After setup**, a successful merge in any one repo can update the whole test site. You do not need an SSH key or a server password to make a normal change.
+Merges in web, API and deployment can update the test site when automatic staging is enabled. A local database merge runs its own checks. Normal development needs neither an SSH key nor a server password.
 
 ## 1. Pick a repository
 
@@ -35,7 +35,8 @@ Short-lived branch → pull request → green checks → review → merge into m
 | --- | --- | --- |
 | Screens, translations, browser tests, Caddy web server | [zi-app-web](https://github.com/povverster/zi-app-web) | Web CI → `check` and `image` |
 | Login, calculations, endpoints, database migrations | [zi-app-api](https://github.com/povverster/zi-app-api) | API CI → `build-and-test` and `image` |
-| Staging, Compose, server scripts, these guides | [zi-app-infra](https://github.com/povverster/zi-app-infra) | Infrastructure CI → `validate` |
+| Local PostgreSQL, developer backups | [zi-app-db](https://github.com/povverster/zi-app-db) | Local database CI → `validate` only |
+| Staging, server Compose, server scripts, these guides | [zi-app-deploy](https://github.com/povverster/zi-app-deploy) | Deployment CI → `validate` |
 
 If you need two repos, use two branches and two PRs. Link them in both descriptions. Each merge can go live on staging separately. For example, add a compatible API field first, wait for green staging, then merge the screen that reads it. Remove an old field in a later PR once nobody uses it.
 
@@ -66,7 +67,8 @@ Make the change and save the file. Update tests and user instructions when behav
 
 - Web — after installing the versions in its README, run `npm ci`, `npm run check` and `npm run test:e2e`. See the [web checklist](https://github.com/povverster/zi-app-web/blob/main/docs/ci-cd.md) for the built site.
 - API — start Docker and follow the [API checklist](https://github.com/povverster/zi-app-api/blob/main/docs/ci-cd.md) for a locked restore, Release build and tests.
-- Infra — use the [local checks](03-operations.md#test-locally-without-a-server). No staging credentials are needed.
+- DB — with Docker, Python 3 and Git Bash, run `bash scripts/check.sh`. It verifies persistence in a disposable project.
+- Deploy — use the [local checks](03-operations.md#test-locally-without-a-server). No staging credentials are needed.
 
 ```powershell
 git diff
@@ -90,7 +92,7 @@ git push -u origin docs/pvr-20261212-clarify-portfolio-help
 ## 5. Check the result
 
 1. On **Actions** open the newest CI run for **main**, matching the merged commit. Green PR checks alone do not prove the merged build succeeded. Web and API also run `publish` here.
-2. Once enabled, open **Request staging** in the app repo and follow the run link in its log. For infra changes go straight to [Deploy staging](https://github.com/povverster/zi-app-infra/actions/workflows/staging.yml). A green deployment ends with a verified HTTPS address. A skipped job made no change.
+2. For a change confined to the local DB, a green `validate` ends the CI process. Continue to step 4. For a web or API change with staging enabled, open **Request staging** in the app repo and follow the run link in its log. For deployment changes go straight to [Deploy staging](https://github.com/povverster/zi-app-deploy/actions/workflows/staging.yml). A green deployment ends with a verified HTTPS address. A skipped job made no change.
 3. Open the team's staging URL, sign in with a staging account and try what changed. For the spelling example, check the text at desktop and phone widths. For a docs-only change, check the merged page on GitHub. If anything fails, share the run link, commit and exact symptom with the team. Keep sensitive logs private.
 4. After the merge, use `git switch main` and `git pull --ff-only` to refresh your checkout. Start the next task with a new branch.
 
