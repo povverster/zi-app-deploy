@@ -6,6 +6,8 @@
 - Implemented PR checks and digest publication for reviewed web/API merges, infra validation and an opt-in staging deployment for all three merge paths. A new merge triggers the current verified set. Preserve exact PR, CI run, attempt and digest checks. Do not let callers supply mutable tags or shell commands. Maintain the separate installed copy of `scripts/receive.sh` as described in [operations](docs/03-operations.md).
 - Verified locally with both Compose configurations, shell syntax, workflow lint, ten policy and deployment tests, two non-root app image checks and [the isolated rehearsal](docs/03-operations.md#test-locally-without-a-server). Repeated migrations, HTTPS/CSRF, login, a restore into a separate database and session survival across API replacement passed. Personal databases and the existing development stack were outside the test.
 - [Infrastructure CI](https://github.com/povverster/zi-app-infra/actions/runs/48969226868) passed on `013377c`. Both apps also published verified images and release artifacts. Staging was skipped as intended. The checkout action now targets Node.js 24 in validation and deployment. Keep the full action commit and version comment in sync when updating it.
+- Stable updates on 2026-12-12. Development and staging target PostgreSQL 19.0. **Before starting an existing database**, follow the [18 to 19 guide](docs/04-postgresql-upgrade.md). Keep the original volume. Only set `POSTGRES_VOLUME` for a verified destination. A synthetic restore from 18.6 via 18.7 to 19.0 passed. The local development stack was then recreated on a fresh PostgreSQL 19 volume. All 11 EF migrations were verified with none pending. The old volume remains disconnected. Check the active volume on each machine before starting Compose.
+- Weekly Dependabot configuration covers Compose and GitHub Actions. Review the [maintenance checklist](docs/05-dependency-updates.md) for all three projects. The local staging rehearsal passed with .NET 11 and the React 19.3.1 web image on Caddy 2.11.9.
 - **Next release step** — confirm branch protection in [part A](docs/02-ubuntu-staging.md#a-prepare-github-before-the-server-exists) and check the next hosted run for deprecation warnings. The owner plans to provide a dedicated Ubuntu VM later. Leave `AUTO_STAGING_ENABLED` unset or false until the VM and secrets exist. Then follow parts B–G and verify real merged deployments, public TLS, account-to-report acceptance and recovery before inviting testers. Public hosting and production verification remain pending.
 
 ## Purpose and repository boundaries
@@ -77,7 +79,7 @@ were not changed. This proves local proxy/authentication, not production TLS,
 full API/web Compose or investment workflows.
 
 - [x] Separate infrastructure Git repository and LF conventions.
-- [x] Local PostgreSQL Compose service: `postgres:18.6`, configurable local
+- [x] Local PostgreSQL Compose service: `postgres:19.0`, configurable local
   environment, persistent `postgres_data` volume, and readiness health check.
 - [x] `.env.example`, ignored local `.env`, and startup/stop documentation.
 - [x] CI validation of `compose.dev.yml`.
@@ -88,7 +90,7 @@ full API/web Compose or investment workflows.
 
 ## Remaining development steps
 
-The [2025 annual preparation screen](../zi-app-web/docs/annual-preparation-ui.md) uses the existing PostgreSQL setup. The [performance contract](../zi-app-api/docs/performance/portfolio-performance.md) records the source assessment and offline fixture. The API migration `20261211202733_AddDailyCloses` creates daily close history. Its downgrade refuses to erase observations. Verification uses disposable PostgreSQL. Apply `20261211203520_AddPortfolioCashStatements` after `AddDailyCloses` in a controlled migration window. Include `portfolio_cash_statements` and `portfolio_cash_movements` in private backups. The cash migration was exercised only on disposable PostgreSQL. The [daily valuation API](../zi-app-api/docs/performance/portfolio-performance.md#daily-valuation-api) reads the existing schema. Ensure the runtime can resolve `America/New_York` using the existing tzdata package. The `fixture` source is synthetic. The [web performance workspace](../zi-app-web/docs/performance-ui.md) is implemented. Its real browser tests use disposable PostgreSQL. The [web release checks](../zi-app-web/docs/release-checks.md) cover the account-to-report journey. The packaged web image and local same-origin HTTPS rehearsal passed. Next, verify the first real staging deployment when the VM is available. Keep the development environment provider-independent. Record actual storage/display permissions, history, secrets and attribution when a live source is chosen. For an API rebuild use ASP.NET Core 10.0.16 or a later .NET 10 servicing release.
+The [2025 annual preparation screen](../zi-app-web/docs/annual-preparation-ui.md) uses the existing PostgreSQL setup. The [performance contract](../zi-app-api/docs/performance/portfolio-performance.md) records the source assessment and offline fixture. The API migration `20261211202733_AddDailyCloses` creates daily close history. Its downgrade refuses to erase observations. Verification uses disposable PostgreSQL. Apply `20261211203520_AddPortfolioCashStatements` after `AddDailyCloses` in a controlled migration window. Include `portfolio_cash_statements` and `portfolio_cash_movements` in private backups. The cash migration was exercised only on disposable PostgreSQL. The [daily valuation API](../zi-app-api/docs/performance/portfolio-performance.md#daily-valuation-api) reads the existing schema. Ensure the runtime can resolve `America/New_York` using the existing tzdata package. The `fixture` source is synthetic. The [web performance workspace](../zi-app-web/docs/performance-ui.md) is implemented. Its real browser tests use disposable PostgreSQL. The [web release checks](../zi-app-web/docs/release-checks.md) cover the account-to-report journey. The packaged web image and local same-origin HTTPS rehearsal passed. Next, verify the first real staging deployment when the VM is available. Keep the development environment provider-independent. Record actual storage/display permissions, history, secrets and attribution when a live source is chosen. For an API rebuild use the ASP.NET Core 11.0 image targeted by the API Dockerfile.
 
 1. [ ] Complete local acceptance across all three repos. The README now documents
    database startup, controlled migration/bootstrap references, API start and
@@ -251,8 +253,9 @@ without confirming the target. Commit/push only when requested.
 ## Frontend foundation handoff, 2026-10-05
 
 Read the [web guide](../zi-app-web/AGENTS.md) and
-[foundation decisions](../zi-app-web/docs/frontend-foundation.md). Node 22.23.2,
-npm 10.9.8, `npm ci` and `npm run dev` start its local app on port 5173.
+[foundation decisions](../zi-app-web/docs/frontend-foundation.md). For current setup,
+use the web [`.nvmrc`](../zi-app-web/.nvmrc) version (Node.js 26.15.0 with npm 12.2.3).
+Run `npm ci` and `npm run dev` in `zi-app-web` to serve the app on port 5173.
 `API_PROXY_TARGET` is a web-server-only origin setting, defaulting to
 http://localhost:5050. Keep secrets out of browser VITE_* variables.
 
