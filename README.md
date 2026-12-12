@@ -176,8 +176,7 @@ The separate `npm run test:api:real` command in the web repo verifies portfolios
 cookies/CSRF using a temporary API on **5511**, web on **4174**, and a newly
 labelled disposable PostgreSQL DB on a random port. It applies migrations and
 creates generated test accounts only there, then removes its own fixture.
-Five authentication cases and a portfolio lifecycle/two-account isolation case
-use this environment. See the [portfolio handoff](../zi-app-web/docs/portfolio-ui.md).
+The [release checks](../zi-app-web/docs/release-checks.md) include a desktop gain and mobile loss from administrator provisioning through saved reports and downloads. For the built frontend run `npm run check` first, then run the real suite with `PLAYWRIGHT_PREVIEW=1`. Both modes need the sibling API and Docker. Neither uses the development Compose database.
 No personal DB migration, Compose change or volume reset is part of this stage.
 Vite dev/preview servers are local tools, not a production deployment.
 
