@@ -11,6 +11,12 @@ Planned work and development instructions are in [AGENTS.md](AGENTS.md).
 
 ### Added
 
+- Added a pull request template for review steps, test results and related changes across repositories.
+
+- Added [step-by-step instructions](docs/01-team-workflow.md) for reviewed changes across three repositories, Ubuntu setup, verification and recovery. Automatic staging stays disabled until configured.
+- Added a staging deployment workflow that checks merged commits, successful CI and exact GHCR image digests before requesting a restricted SSH deployment. Staging includes same-origin HTTPS, persistent keys, a private PostgreSQL database, pre-migration backups and health checks.
+- Added release policy tests and a disposable rehearsal for HTTPS login, repeated migrations, database restore and session persistence. Local development Compose remains database-only.
+
 - Documented the isolated web release checks for desktop and mobile, including built frontend acceptance against the real API. Existing Compose services and volumes are unchanged.
 
 - Documented isolated testing of the cash editor and synthetic S&P 500 comparison using the existing PostgreSQL setup.

@@ -1,0 +1,65 @@
+name: ziapp-staging
+services:
+  db:
+    image: postgres:18.6-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ziapp_staging
+      POSTGRES_PASSWORD: ${DB_ADMIN_PASSWORD:?Missing database administrator password}
+      APP_PASSWORD: ${DB_APP_PASSWORD:?Missing application database password}
+    volumes:
+      - pgdata:/var/lib/postgresql
+      - ./scripts/init-db.sh:/docker-entrypoint-initdb.d/10-app.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d ziapp_staging"]
+      interval: 4s
+      timeout: 4s
+      retries: 20
+    networks: [database]
+
+  api:
+    image: ${API_IMAGE:?Missing verified API image}
+    restart: unless-stopped
+    environment:
+      ASPNETCORE_ENVIRONMENT: Staging
+      DataProtection__KeyDirectory: /keys
+      ReverseProxy__Address: "${EDGE_PREFIX:-172.29.231}.10"
+      ConnectionStrings__Database: "Host=db;Database=ziapp_staging;Username=ziapp;Password=${DB_APP_PASSWORD:?}"
+      BootstrapAdmin__Enabled: ${BOOTSTRAP_ENABLED:-false}
+      BootstrapAdmin__Email: ${BOOTSTRAP_EMAIL:-}
+      BootstrapAdmin__Password: ${BOOTSTRAP_PASSWORD:-}
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - keys:/keys
+    networks: [database, edge]
+
+  web:
+    image: ${WEB_IMAGE:?Missing verified web image}
+    restart: unless-stopped
+    depends_on: [api]
+    environment:
+      SITE_ADDRESS: ${STAGING_DOMAIN:?Missing hostname}
+    ports:
+      - "${HTTP_LISTEN:-80}:80"
+      - "${HTTPS_LISTEN:-443}:443"
+    volumes:
+      - certificates:/data
+      - caddy_config:/config
+    networks:
+      edge:
+        ipv4_address: "${EDGE_PREFIX:-172.29.231}.10"
+
+networks:
+  database:
+    internal: true
+  edge:
+    ipam:
+      config:
+        - subnet: "${EDGE_PREFIX:-172.29.231}.0/24"
+volumes:
+  pgdata:
+  keys:
+  certificates:
+  caddy_config:
