@@ -50,6 +50,8 @@ Planned work and development instructions are in [AGENTS.md](AGENTS.md).
 
 ### Changed
 
+- Pinned checkout in CI and staging to a release that runs on Node.js 24.
+
 - Updated local startup and disposable-test instructions for portfolio management
   and its two-account browser check using the existing database setup.
 
