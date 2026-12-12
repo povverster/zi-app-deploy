@@ -43,7 +43,7 @@ If you need two repos, use two branches and two PRs. Link them in both descripti
 
 Open PowerShell in the folder containing the checkouts. If this is your first day, open the repo link above, select **Code → HTTPS**, and run `git clone` followed by the copied URL. Sign in to GitHub if prompted. Clone each repo you need into the same parent folder. Open its README for local setup.
 
-This example fixes the web README. Choose your own descriptive branch name and files for real work.
+This example fixes the web README. The branch name uses `docs/` for the type of change, `pvr-` for the developer prefix and `20261212` for the creation date in `YYYYMMDD` format. Use the date you create the branch and the same name when you push it.
 
 ```powershell
 cd zi-app-web
@@ -55,7 +55,7 @@ If you see changed files below the branch name, stop and save that work on its o
 ```powershell
 git switch main
 git pull --ff-only
-git switch -c docs/clarify-portfolio-help
+git switch -c docs/pvr-20261212-clarify-portfolio-help
 ```
 
 You should see `Switched to a new branch`. If the pull fails, resolve that with a teammate before editing. In Visual Studio you can instead use **Git → New Branch**, choose the updated `main` as the starting point and check out the new branch.
@@ -74,7 +74,7 @@ git status --short
 git add -- README.md
 git diff --cached
 git commit -m "Clarify where to find portfolio help"
-git push -u origin docs/clarify-portfolio-help
+git push -u origin docs/pvr-20261212-clarify-portfolio-help
 ```
 
 `git add` picks files for this commit. Substitute your own filenames. `git diff --cached` shows exactly what will be saved. Stop if it contains any password, key, .env file, personal report, spreadsheet or database dump. If a secret reached GitHub, tell the maintainer privately and replace it immediately.
