@@ -1,0 +1,103 @@
+# Staging checks and recovery
+
+[Daily workflow](01-team-workflow.md) · [One-time VM and GitHub setup](02-ubuntu-staging.md)
+
+If the site looks wrong, find the newest [Deploy staging run](https://github.com/povverster/zi-app-infra/actions/workflows/staging.yml) first. Record its link, which step failed and the last working version. **Do not delete volumes, edit migration history or reset the database to fix a red check.**
+
+## Test locally without a server
+
+Run from `zi-app-infra` with Docker Desktop using Linux containers, Python 3.10+ and the two sibling checkouts. Use a fresh PowerShell window without exported deployment settings. The following commands validate configuration with placeholders. They do not start services.
+
+```powershell
+docker compose --env-file .env.example -f compose.dev.yml config --quiet
+$env:STAGING_DOMAIN = "localhost"
+$env:DB_ADMIN_PASSWORD = "validation-only"
+$env:DB_APP_PASSWORD = "validation-only"
+$env:API_IMAGE = "zi-staging-check-api:local"
+$env:WEB_IMAGE = "zi-staging-check-web:local"
+docker compose --env-file staging.env.example -f compose.staging.yml config --quiet
+$env:PYTHONPATH = "scripts"
+python -B -m unittest discover -s tests -v
+```
+
+Expect no Compose errors and `OK` from Python. In Bash, run `for file in scripts/*.sh; do bash -n "$file" || exit 1; done` to check shell syntax. CI runs these checks on Ubuntu.
+
+To exercise the packaged site locally, run each command below in order. Stop on any error. These tags are for disposable local builds only.
+
+```powershell
+docker build -t zi-staging-check-api:local ../zi-app-api
+docker build -t zi-staging-check-web:local ../zi-app-web
+python -B scripts/rehearse.py
+```
+
+The rehearsal creates its own uniquely named Compose project, volumes, passwords and administrator. It uses random loopback ports and trusts the temporary local certificate only inside its Python client. It applies migrations twice, verifies HTTPS, deep links, health, CSRF, login and secure cookies, restores a database backup into a second database, checks the test account and verifies that the session survives API replacement. Expect `Session survived API replacement` and a successful exit after cleanup. It removes only that project's temporary volumes. If another network already uses `172.29.231.0/24`, set `$env:EDGE_PREFIX` to the first three octets of a free private /24 before the rehearsal. Close the shell to discard the variables.
+
+This runs without GitHub credentials. Separately run the web [account-to-report browser checks](https://github.com/povverster/zi-app-web/blob/main/docs/release-checks.md) against their own disposable API. Never point the test harness at staging or a personal database.
+
+## What a deployment does
+
+1. After successful `main` CI, an enabled app calls [workflow dispatch](https://docs.github.com/en/rest/actions/workflows#create-a-workflow-dispatch-event) for infra and follows the returned run ID. An enabled infra merge starts the same workflow directly. A manual retry also uses this workflow. There are no caller-supplied image names or commands.
+2. [release.py](../scripts/release.py) reads current `main` commits for all three repos. It checks each [merged PR](https://docs.github.com/en/rest/commits/commits#list-pull-requests-associated-with-a-commit), the successful push run for that exact commit and each app's `release.json` artifact. The record must match the repo, commit, run ID, attempt and exact image digest. The script checks the branch tips again before sending. A merge after this check gets its own run.
+3. [send.sh](../scripts/send.sh) verifies the SSH host and sends just the infra commit and two digest references. The installed [receiver](../scripts/receive.sh) serializes updates with a lock, checks for a clean checkout, fetches infra `main` and only advances to the expected commit. GitHub also queues deployments one at a time. A newer waiting run may replace an older waiting one.
+4. [deploy.py](../scripts/deploy.py) verifies input and settings, records `candidate.json`, pulls images and waits for PostgreSQL. On a changed API digest, including first install, it stops the API, dumps `ziapp_staging`, checks the archive listing and runs the API's one-shot `--migrate` command. Expect brief downtime. An unchanged API skips these steps. Review schema changes for compatibility before merging.
+5. Compose starts the services. A local HTTPS request using the real hostname and certificate must return database readiness, the application shell at `/portfolios` and an antiforgery token. Success promotes the candidate to `current.json` and retains the previous different release as `previous.json`. This records verified releases. It cannot guarantee the current state after a later failure.
+
+The VM stores these records under `/home/ziapp/zi-staging` with `infra/`, `staging.env`, `receive.sh` and `backups/`. Only `infra/` is a Git checkout. PostgreSQL, authentication keys and Caddy state have separate persistent Docker volumes. Keep the VM disk, snapshots, backups and keys private.
+
+## Check the site
+
+- From outside the VM, visit `https://YOUR-HOST/health`. Expect `Healthy` and a valid certificate. Refresh `/portfolios` directly. The page should load without a web-server 404.
+- Sign in as a normal test user, create or rename a synthetic portfolio, refresh and sign out. Verify another user cannot see its contents. Verify a normal user cannot create accounts. Test the changed feature on a narrow screen too.
+- Before inviting testers, use the [release checklist](https://github.com/povverster/zi-app-web/blob/main/docs/release-checks.md) as a manual scenario for fictional trades and reports. Check the required instrument and exchange-rate inputs first. The staging stack never automatically imports the browser fixtures, real investment data or live price history.
+- Record the URL, time, run link and result. A successful automated deployment alone does not exercise the complete browser journey.
+
+## Look at the VM safely
+
+Sign in with your **administrator** account and run `sudo -iu ziapp`. The restricted Actions key cannot open a terminal. These read-only checks work even before the first successful deployment.
+
+```bash
+cd "$HOME/zi-staging"
+git -C infra status --short --branch
+git -C infra log -1 --oneline
+docker ps -a --filter label=com.docker.compose.project=ziapp-staging \
+  --format 'table {{.ID}}\t{{.Names}}\t{{.Status}}\t{{.Ports}}'
+ls -l current.json previous.json candidate.json backups/
+df -h .
+docker system df
+```
+
+Missing files are normal on the first deployment. For a failing service, copy its container ID from the table and run `docker logs --tail 80 CONTAINER_ID` locally. Compare `cat current.json` with the expected release and the running image using `docker inspect --format '{{.Config.Image}}' CONTAINER_ID`. Never share raw logs, full container inspection, `staging.env`, resolved Compose config, authorization headers, cookies, tokens or personal records.
+
+## Find the problem
+
+| What you see | What to do |
+| --- | --- |
+| PR checks failed | Open the first failing check and fix the branch. No staging credentials are needed for a PR. |
+| Publish refused the commit | Check whether the latest `main` commit came from a merged PR. Review any direct changes. Correct them with a reviewed PR, then restore branch rules. |
+| Package push denied | Check `packages: write` policy, package ownership and the publishing repository's Actions access to that package. |
+| Staging skipped | Check merged `main` CI, all three repository switches and the `staging` environment branch rule. This is expected before VM setup. |
+| Dispatch 403/404 or missing run ID | Verify the app's token scope, expiry, repository owner, Actions permissions and `staging.yml` on infra `main`. Check infra Actions before retrying. |
+| No CI, stale commit, cancelled run or missing artifact | Wait for any newer runs. Check all three tips, including the unchanged app and read token. Follow the retry steps below. |
+| SSH timeout or key rejected | Check the host, port, runner firewall access, service username, private key line breaks, authorized key prefix and file permissions. A changed host key needs independent verification at the provider console. Never bypass host checking. |
+| Dirty checkout or stale infra | Inspect `git -C infra status` and the requested revision. Preserve local work and resolve it with the maintainer. Keep settings outside the repo. Check the read-only GitHub deploy key and installed receiver version. |
+| Image pull denied | As `ziapp` renew the GHCR login and confirm the package reader can download both private packages. |
+| DB initialization or backup failure | Check disk space, PostgreSQL status and the two original database credentials. Stop retries until the cause is known. A failed backup can leave the API stopped. |
+| Migration or health failure | Follow the recovery section. Review API and DB logs locally. Check DNS, IPv6, 80/443 reachability, certificate issuance, subnet conflicts and key volume access. |
+| Login fails after replacement | Confirm the same public HTTPS hostname, Caddy proxy address and persistent `keys` volume. Bootstrapping skips an existing super admin. Re-enabling it cannot reset a forgotten password. |
+
+## Retry safely
+
+1. Check that no other deployment or migration is still running. A request timing out in an app repo does not necessarily stop the infra run.
+2. Verify all three current merged commits have green **push** CI runs. For a missing or expired artifact, open the relevant app's latest `main` CI run and choose **Re-run all jobs** if available. The new run attempt must publish its own artifact. If too old to rerun, use a small reviewed maintenance PR. A successful rerun can itself trigger staging.
+3. If a deployment is still needed and infra is enabled, open **Actions → Deploy staging → Run workflow → main**. Use a new run so the checkout and release selection are current. Check the site afterwards.
+
+## Pause, recover and roll back
+
+- **Pause new deployments** by setting infra's repository variable `AUTO_STAGING_ENABLED=false` first, then both app variables to `false`. Pause merges and check pending runs. Cancel waiting jobs if necessary. Allow an active migration to finish under supervision. Changing a variable cannot rewind a running deployment. App CI can still publish images.
+- **Before changing anything**, note the failure step. Compare `candidate.json`, `current.json` and actual containers. Preserve the logs privately and take a protected snapshot. A failed health check may leave the new code running. A failed migration may have applied some changes. No automatic schema downgrade or database restore occurs.
+- **Code-only regression** — if the old behavior works with the current schema, use **Revert** on the merged PR to create a new PR. Review and merge it normally. With merges paused elsewhere, re-enable infra and run a new deployment after CI passes. Verify the site before enabling both app switches. This builds a new reviewed package. Editing `current.json` cannot roll back the site.
+- **Database problem** — keep other writers stopped. Have the database maintainer compare the schema and `__EFMigrationsHistory` with the migration files in the API repo. Prefer a tested forward fix. If data recovery is required, first restore a known good archive into a separate isolated database with matching PostgreSQL and roles. Verify migrations, accounts, ownership and report totals. Document which changes would be lost and obtain approval for the target and cutover before replacing any data. Preserve the original database. Never use `down -v` on staging.
+- **Backup limits** — only an API change creates a pre-migration dump. The VM checks `pg_restore --list` before accepting a `.dump`. A `.partial` file is incomplete. A retry may back up a partially upgraded database, so identify the last good archive by time and run. These local dumps do not include cluster roles, TLS, environment settings or authentication keys. Arrange encrypted off-host copies, retention, capacity alerts and regular restore drills separately. The local synthetic restore test is only a rehearsal.
+- **Credential or receiver change** — pause deployments, replace the affected credential, verify the new connection, revoke the old access and record its expiry. If a key leaked, revoke it immediately. To refresh the installed receiver after a reviewed change, verify the checkout matches the reviewed commit, then as `ziapp` run `install -m 700 "$HOME/zi-staging/infra/scripts/receive.sh" "$HOME/zi-staging/receive.sh"` while idle. Restore the switches in the order in the [setup guide](02-ubuntu-staging.md).
+
+There is no production workflow. Production needs its own access controls, independently verified recovery and monitoring, and a separate release decision.

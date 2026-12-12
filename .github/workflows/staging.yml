@@ -1,0 +1,56 @@
+name: Deploy staging
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: [Infrastructure CI]
+    branches: [main]
+    types: [completed]
+
+permissions:
+  actions: read
+  contents: read
+  pull-requests: read
+
+# One complete stack at a time. Resolve current main heads after entering the queue.
+concurrency:
+  group: ziapp-staging
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: >-
+      github.repository == 'povverster/zi-app-infra' &&
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (vars.AUTO_STAGING_ENABLED == 'true' &&
+        github.event.workflow_run.head_repository.full_name == github.repository &&
+        github.event.workflow_run.event == 'push' &&
+        github.event.workflow_run.conclusion == 'success'))
+    environment: staging
+    timeout-minutes: 30
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check staging switch
+        env:
+          ENABLED: ${{ vars.AUTO_STAGING_ENABLED }}
+        run: |
+          if [ "$ENABLED" != true ]; then
+            echo '::error::Staging is disabled in zi-app-infra'
+            exit 1
+          fi
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify merged heads, successful CI and exact image evidence
+        env:
+          SOURCE_READ_TOKEN: ${{ secrets.SOURCE_READ_TOKEN }}
+          INFRA_TOKEN: ${{ github.token }}
+        run: python3 scripts/release.py > "$RUNNER_TEMP/release.json"
+      - name: Send verified release to the dedicated Ubuntu VM
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+        run: bash scripts/send.sh "$RUNNER_TEMP/release.json"
