@@ -1,5 +1,21 @@
 # ZiApp deployment
 
+[![CI](https://github.com/povverster/zi-app-deploy/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/povverster/zi-app-deploy/actions/workflows/ci.yml)
+
+Follow a release from a reviewed pull request to staging. The [setup guide](docs/02-ci-cd-setup-step-by-step.md) covers each step and the [recovery guide](docs/06-backup-and-restore.md) explains how to test a restore.
+
+```mermaid
+flowchart LR
+  App[API or web PR] --> CI[Checks and image tests]
+  CI -->|Merged| Registry[GHCR image digest]
+  Registry --> Gate[Verify both releases]
+  Deploy[Deployment PR] -->|Merged and tested| Gate
+  Gate -->|Staging enabled| VM[Ubuntu staging]
+  VM --> Backup[Private database backups]
+```
+
+**Public repository.** Use synthetic data for examples, tests and screenshots. See [how to keep your data private](docs/08-public-repositories.md) before pushing changes.
+
 This repository assembles the API, web app and a private PostgreSQL database on the team's Ubuntu staging VM. It also owns the operating instructions, deployment checks, backups and recovery exercises. Automatic staging is opt-in. There is no production deployment.
 
 ## Start with your task
