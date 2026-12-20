@@ -2,6 +2,8 @@
 
 **Start here if you write code, change text or review a pull request.** Only the person setting up the server needs the [CI/CD setup tutorial](02-ci-cd-setup-step-by-step.md). If a deployment is red, use the [recovery guide](03-operations.md).
 
+Before your first commit, follow the [public repository checklist](08-public-repositories.md) for Git email, sample data and pre-push review.
+
 ## What happens to my change?
 
 Suppose the portfolio page has a spelling mistake. You fix it in your own copy of the work, ask a teammate to check it, and then add it to the team's shared version. GitHub tests that version before the test site can change.

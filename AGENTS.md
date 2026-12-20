@@ -1,5 +1,14 @@
 # ZiApp deployment agent guide
 
+## Public repository handoff, 2026-12-20
+
+- Keep VM configuration, backups and logs out of public artifacts. Recheck both app release records against the current main commits before staging. No changes to the receiver, server or deployment switches.
+- All 19 deployment tests and staging Compose validation passed.
+- Use fictional examples throughout. Keep private data, derived figures, machine paths and file hashes out of Git, PRs, logs and screenshots. Never add private records to a blocklist.
+- Check the staged diff and run `python -B scripts/check_public_files.py` before pushing. The check covers common file paths only. Review JSON, text and images manually.
+- Use GitHub noreply attribution. The shared history was rewritten for privacy. Keep older clones offline and start from the current main branch. [Contributor instructions](docs/08-public-repositories.md).
+- Staging remains off pending VM setup and release verification. Preserve public visibility and protected main rules.
+
 ## Handoff for the repository split, 2026-12-12
 
 - Read [README](README.md), [CI/CD steps](docs/02-ci-cd-setup-step-by-step.md), [Ubuntu reference](docs/02-ubuntu-staging.md), [operations](docs/03-operations.md) and [recovery](docs/06-backup-and-restore.md) for the task at hand. Inspect Git status, remotes and current workflows. Distinguish local work, published branches, merged workflows and verified deployments.
@@ -25,7 +34,8 @@
 
 ## Next steps in order
 
-- [ ] Verify the new DB repository and the three coordinated release PRs on GitHub. Protect all four main branches. Confirm the two matching package tags and artifacts. Review branch rules, environment availability and artifact expiry before commissioning.
+- [x] All four public repositories use protected main branches. Only web, API and deploy have main-only staging environments.
+- [ ] Confirm current release artifacts, package tags and expiration before commissioning.
 - [ ] Commission the Ubuntu VM using steps 6–16 of the CI/CD tutorial. Validate SSH, TLS, authentication, bootstrap removal, persistence, backups, monitoring and each merge path with synthetic data. Complete the [full account-to-report journey](https://github.com/povverster/zi-app-web/blob/main/docs/release-checks.md) through the public staging proxy.
 - [ ] Agree backup frequency, retention and recovery objectives. Arrange encrypted off-host copies. Rehearse recovery from one on a separate isolated VM, including report totals, roles, keys and the intended cutover procedure. Monitor disk space, health, certificates, backup age and failed jobs.
 - [ ] Production needs separate authorization, secrets, monitoring, release gates, recovery evidence and acceptance. Keep market data provider selection, tax validation and account isolation in the application handoffs. See [schema and upgrade notes](https://github.com/povverster/zi-app-db/blob/main/docs/02-schema-and-app.md) for feature-specific data responsibilities.
