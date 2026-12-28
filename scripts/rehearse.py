@@ -18,8 +18,7 @@ def main():
     login = {"email": "investor@example.test", "password": "T1!" + secrets.token_hex(16)}
     env = dict(os.environ, DB_ADMIN_PASSWORD=secrets.token_hex(32),
                DB_APP_PASSWORD=secrets.token_hex(32), STAGING_DOMAIN="localhost",
-               BOOTSTRAP_EMAIL=login["email"], BOOTSTRAP_PASSWORD=login["password"],
-               BOOTSTRAP_ENABLED="true", API_IMAGE="zi-staging-check-api:local",
+               API_IMAGE="zi-staging-check-api:local",
                WEB_IMAGE="zi-staging-check-web:local", HTTP_LISTEN="127.0.0.1:0",
                HTTPS_LISTEN="127.0.0.1:0")
     base = ["docker", "compose", "--env-file", "staging.env.example",
@@ -67,6 +66,10 @@ def main():
             raise RuntimeError("Proxy or API readiness failed")
 
         ready()
+        # Same command as scripts/create-user.sh, which only targets the staging project.
+        subprocess.run([*base, "exec", "-T", "api", "dotnet", "ZiApp.Api.dll", "create-user",
+                        login["email"], "Rehearsal Administrator", "--admin"],
+                       input=login["password"].encode() + b"\n", env=env, check=True)
         if b"<title>ZiApp</title>" not in get("/portfolios"):
             raise RuntimeError("Missing SPA fallback")
         token = json.loads(get("/api/auth/csrf"))["token"]
@@ -108,7 +111,6 @@ def main():
                 print("Restored account in a separate stack. Populated target refused.")
             finally:
                 isolated("down", "--volumes", "--timeout", "10")
-        env.update(BOOTSTRAP_ENABLED="false", BOOTSTRAP_PASSWORD="", BOOTSTRAP_EMAIL="")
         compose("up", "-d", "--force-recreate", "--no-deps", "api")
         ready()
         if json.loads(get("/api/auth/me"))["email"] != login["email"]:

@@ -25,9 +25,6 @@ services:
       DataProtection__KeyDirectory: /keys
       ReverseProxy__Address: "${EDGE_PREFIX:-172.29.231}.10"
       ConnectionStrings__Database: "Host=db;Database=ziapp_staging;Username=ziapp;Password=${DB_APP_PASSWORD:?}"
-      BootstrapAdmin__Enabled: ${BOOTSTRAP_ENABLED:-false}
-      BootstrapAdmin__Email: ${BOOTSTRAP_EMAIL:-}
-      BootstrapAdmin__Password: ${BOOTSTRAP_PASSWORD:-}
     depends_on:
       db:
         condition: service_healthy

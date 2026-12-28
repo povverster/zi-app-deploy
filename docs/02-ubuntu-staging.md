@@ -6,7 +6,8 @@ For installation use [Set up ZiApp CI/CD on GitHub and Ubuntu](02-ci-cd-setup-st
 | --- | --- |
 | Set up DNS, Docker and the Linux user | [Step 6](02-ci-cd-setup-step-by-step.md#6-prepare-ubuntu-dns-and-docker) |
 | Clone deployment files and read GHCR | [Step 7](02-ci-cd-setup-step-by-step.md#7-give-the-vm-read-access-to-github-and-ghcr) |
-| Initialize PostgreSQL and the first account | [Step 8](02-ci-cd-setup-step-by-step.md#8-configure-the-database-and-first-administrator) |
+| Initialize PostgreSQL | [Step 8](02-ci-cd-setup-step-by-step.md#8-configure-the-database) |
+| Create an account | [Create a user](03-operations.md#create-a-user) |
 | Restrict the Actions key | [Step 9](02-ci-cd-setup-step-by-step.md#9-give-github-actions-restricted-ssh-access) |
 | Add secrets to GitHub | [Step 10](02-ci-cd-setup-step-by-step.md#10-configure-github-environments-and-secrets) |
 | Deploy and verify the site | [Step 11](02-ci-cd-setup-step-by-step.md#11-run-the-first-deployment) |
@@ -21,7 +22,7 @@ For installation use [Set up ZiApp CI/CD on GitHub and Ubuntu](02-ci-cd-setup-st
 | GitHub staging environments | Two dispatch tokens, a source reader and restricted SSH settings split across three repos | Rotate in the owning repository and verify a new run. |
 | `/home/ziapp/zi-staging/deploy` | Deployment Git checkout | A reviewed deployment advances the clean checkout to a specific commit. |
 | `~/zi-staging/receive.sh` | Installed SSH receiver | Reinstall manually after review while idle. See [operations](03-operations.md#pause-recover-and-roll-back). |
-| `~/zi-staging/staging.env` | Database and bootstrap settings | Edit privately as `ziapp`. Mode `600`. Never overwrite with the template. |
+| `~/zi-staging/staging.env` | Hostname and database settings | Edit privately as `ziapp`. Mode `600`. Never overwrite with the template. |
 | `~/zi-staging/backups` | Default database backup folders | Maintain private off-host copies. Check restore and retention separately. |
 | `~/zi-staging/current.json`, `previous.json`, `candidate.json` | Last verified release, preceding distinct release and pending attempt | Compare with running containers after failure. Never edit to force a rollback. |
 | Docker volumes | PostgreSQL, Data Protection keys, Caddy certificates and configuration | Preserve across upgrades. Database dumps do not include the other volumes. |
