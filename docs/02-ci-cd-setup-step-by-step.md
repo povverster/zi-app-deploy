@@ -279,8 +279,8 @@ From **PowerShell on your computer** run these two checks.
 Expect `Healthy` and `200`. Open the website in a browser and verify the certificate.
 
 1. In the **VM shell as ziapp**, run `cd "$HOME/zi-staging/deploy"`, then create the first administrator with your own email and name: `bash scripts/create-user.sh staging you@example.com "Your Name" --admin`. Choose a password from your password manager. See [Create a user](03-operations.md#create-a-user) for the messages.
-2. Sign in on the website with that account. Confirm the portfolio page opens after a refresh.
-3. Use **Create account** to give a tester their own login. In a private browser window sign in as that user. Verify the tester cannot create users or see another user's portfolios.
+2. Sign in on the website with that account. Confirm **Create account** is in the menu and **Portfolios** is not. Administrator accounts have no portfolios.
+3. Use **Create account** to give a tester their own login with the **User** role. In a private browser window sign in as that user. Confirm the portfolio page opens after a refresh. Verify the tester cannot create users or see another user's portfolios.
 4. Use the [account-to-report checks](https://github.com/povverster/zi-app-web/blob/main/docs/release-checks.md) as a manual test with fictional data. Never direct a disposable automated harness at the shared site.
 
 ## 13. Take and verify the first populated backup

@@ -76,7 +76,7 @@ cd "$HOME/zi-staging/deploy"
 bash scripts/create-user.sh staging someone@example.com "Display Name"
 ```
 
-Add `--admin` for a super administrator and `--language Ukrainian` or `--language Russian` for another language. The script asks for the password twice without showing it. Never put the password in the command. ZiApp sends no email, so pass the password on privately. Users cannot change it themselves yet.
+Add `--admin` for a super administrator. Administrators have no portfolios, so create a second account without `--admin` for your own investments. Each account needs its own email address. Add `--language Ukrainian` or `--language Russian` for another language. The script asks for the password twice without showing it. Never put the password in the command. ZiApp sends no email, so pass the password on privately. Users cannot change it themselves yet.
 
 | Message | Meaning |
 | --- | --- |

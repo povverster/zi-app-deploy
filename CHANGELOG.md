@@ -9,6 +9,10 @@ Planned work and development instructions are in [AGENTS.md](AGENTS.md).
 
 ## [Unreleased]
 
+### Changed
+
+- The setup and operations guides use a separate user account for portfolios, because super administrators no longer have them.
+
 ### Security
 
 - Keep VM configuration, backups and logs out of public artifacts. Recheck both app release records against the current main commits before staging. No changes to the receiver, server or deployment switches.
