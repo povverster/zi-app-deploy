@@ -67,6 +67,24 @@ docker system df
 
 Missing files are normal on the first deployment. For a failing service, copy its container ID from the table and run `docker logs --tail 80 CONTAINER_ID` locally. Compare `cat current.json` with the expected release and the running image using `docker inspect --format '{{.Config.Image}}' CONTAINER_ID`. Never share raw logs, full container inspection, `staging.env`, resolved Compose config, authorization headers, cookies, tokens or personal records.
 
+## Create a user
+
+The website's **Create account** page is only for a signed-in super administrator. On the VM you can create any account, including the first administrator. Sign in with your administrator account, run `sudo -iu ziapp`, then:
+
+```bash
+cd "$HOME/zi-staging/deploy"
+bash scripts/create-user.sh staging someone@example.com "Display Name"
+```
+
+Add `--admin` for a super administrator. Administrators have no portfolios, so create a second account without `--admin` for your own investments. Each account needs its own email address. Add `--language Ukrainian` or `--language Russian` for another language. The script asks for the password twice without showing it. Never put the password in the command. ZiApp sends no email, so pass the password on privately. Users cannot change it themselves yet.
+
+| Message | Meaning |
+| --- | --- |
+| `Created …. They can sign in now.` | The account is ready. |
+| `Nothing changed. An account with this email already exists.` | The existing account keeps its role and password. |
+| `Nothing changed. Passwords must …` | Use at least 12 characters with upper and lower case letters, a digit and a symbol. |
+| `Expected one running staging API container.` | The API is stopped or a deployment is running. Check the containers above first. |
+
 ## Find the problem
 
 | What you see | What to do |
@@ -82,7 +100,7 @@ Missing files are normal on the first deployment. For a failing service, copy it
 | Image pull denied | As `ziapp` renew the GHCR login and confirm the package reader can download both private packages. |
 | DB initialization or backup failure | Check disk space, PostgreSQL status and the two original database credentials. Stop retries until the cause is known. A failed backup can leave the API stopped. |
 | Migration or health failure | Follow the recovery section. Review API and DB logs locally. Check DNS, IPv6, 80/443 reachability, certificate issuance, subnet conflicts and key volume access. |
-| Login fails after replacement | Confirm the same public HTTPS hostname, Caddy proxy address and persistent `keys` volume. Bootstrapping skips an existing super admin. Re-enabling it cannot reset a forgotten password. |
+| Login fails after replacement | Confirm the same public HTTPS hostname, Caddy proxy address and persistent `keys` volume. `create-user.sh` cannot reset a forgotten password. |
 
 ## Retry safely
 

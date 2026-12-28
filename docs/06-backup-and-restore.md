@@ -80,7 +80,7 @@ Look for **Verification only. No data changed.** The folder must keep its origin
 **Switch machines now. Never run this part on the source VM.** Use a fresh isolated Ubuntu machine with no production or staging traffic. Do not update DNS or configure an Actions SSH key for it. Keep the original server and all its volumes intact. If a separate host is unavailable, use [the disposable local rehearsal](03-operations.md#test-locally-without-a-server) to practice with synthetic data only.
 
 1. Follow the Docker and `ziapp` account portions of [step 6](02-ci-cd-setup-step-by-step.md#6-prepare-ubuntu-dns-and-docker). Prepare the reviewed deployment checkout at `/home/ziapp/zi-staging/deploy` and a mode-600 sibling `staging.env` as in steps 7–8. Use a trusted copy of the reviewed files. The recovery VM needs no deployment receiver, app packages or SSH access from GitHub.
-2. Set `STAGING_DOMAIN` to the original staging hostname for the manifest check. This is an identity check only. Keep DNS unchanged. Generate two new distinct local database passwords following step 8. Set `BOOTSTRAP_ENABLED=false` and leave both bootstrap credentials empty. Use the same PostgreSQL major version as the source.
+2. Set `STAGING_DOMAIN` to the original staging hostname for the manifest check. This is an identity check only. Keep DNS unchanged. Generate two new distinct local database passwords following step 8. Accounts come from the restored backup. Use the same PostgreSQL major version as the source.
 3. Sign in as `ziapp` on this **recovery machine**. Confirm the machine name and Docker context. The following two Docker lists must both be empty. If either contains an entry, stop and investigate. Do not reuse an existing volume.
 
 ```bash

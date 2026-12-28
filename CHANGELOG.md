@@ -9,12 +9,22 @@ Planned work and development instructions are in [AGENTS.md](AGENTS.md).
 
 ## [Unreleased]
 
+### Changed
+
+- The setup and operations guides use a separate user account for portfolios, because super administrators no longer have them.
+
 ### Security
 
 - Keep VM configuration, backups and logs out of public artifacts. Recheck both app release records against the current main commits before staging. No changes to the receiver, server or deployment switches.
 - Added ignore rules and a CI check for common private files. Contributor guidance covers safe examples and fresh clones after the public history cleanup.
 
+### Removed
+
+- Removed the `BOOTSTRAP_ENABLED`, `BOOTSTRAP_EMAIL` and `BOOTSTRAP_PASSWORD` staging settings. Create the first administrator with `scripts/create-user.sh` after the first deployment. Delete leftover lines from an existing `staging.env`.
+
 ### Added
+
+- Added [`scripts/create-user.sh`](docs/03-operations.md#create-a-user) to create an account on the staging VM. It requires an API image with the `create-user` command.
 
 - Added a [complete GitHub and Ubuntu CI/CD tutorial](docs/02-ci-cd-setup-step-by-step.md), an [operator reference](docs/02-ubuntu-staging.md), separate [repository migration instructions](docs/07-repository-transition.md) and a [backup and recovery tutorial](docs/06-backup-and-restore.md).
 - Added manual staging backups with optional retention, manifests and checksums. Recovery checks the complete archive by default and requires explicit confirmation and an empty target to restore. The rehearsal now tests a second PostgreSQL stack and refusal to overwrite restored data.

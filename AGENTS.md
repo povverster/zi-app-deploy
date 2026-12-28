@@ -31,12 +31,13 @@
 3. The VM uses `~/zi-staging/deploy`. Keep `receive.sh` installed separately as a forced SSH command. Receiver updates require operator review and a separate install while idle. The receiver and `scripts/database.py` share `~/zi-staging/deploy.lock`. Keep private settings, candidate/current/previous releases and backups outside the checkout.
 4. On a new API digest, stop the API, take a readable backup, migrate with the exact API image, then verify HTTPS before promoting the release. On failure inspect actual containers. A failed backup can leave the API stopped. Never force a downgrade or assume `current.json` describes a failed rollout.
 5. Keep backup and recovery logic shared in `scripts/backup.py`. Check identity, major version, hash and archive readability. Verification is read-only by default. Restore only to a separate isolated empty target after explicit confirmation. Retention is opt-in for verified manual backups. Never prune pre-migration or unknown archives automatically.
+6. Create staging accounts with `scripts/create-user.sh`, which runs the API's `create-user` command in the running container. It needs an API image that includes the command. Never add account passwords to `staging.env` or command arguments.
 
 ## Next steps in order
 
 - [x] All four public repositories use protected main branches. Only web, API and deploy have main-only staging environments.
 - [ ] Confirm current release artifacts, package tags and expiration before commissioning.
-- [ ] Commission the Ubuntu VM using steps 6–16 of the CI/CD tutorial. Validate SSH, TLS, authentication, bootstrap removal, persistence, backups, monitoring and each merge path with synthetic data. Complete the [full account-to-report journey](https://github.com/povverster/zi-app-web/blob/main/docs/release-checks.md) through the public staging proxy.
+- [ ] Commission the Ubuntu VM using steps 6–16 of the CI/CD tutorial. Validate SSH, TLS, authentication, `create-user.sh`, persistence, backups, monitoring and each merge path with synthetic data. Complete the [full account-to-report journey](https://github.com/povverster/zi-app-web/blob/main/docs/release-checks.md) through the public staging proxy.
 - [ ] Agree backup frequency, retention and recovery objectives. Arrange encrypted off-host copies. Rehearse recovery from one on a separate isolated VM, including report totals, roles, keys and the intended cutover procedure. Monitor disk space, health, certificates, backup age and failed jobs.
 - [ ] Production needs separate authorization, secrets, monitoring, release gates, recovery evidence and acceptance. Keep market data provider selection, tax validation and account isolation in the application handoffs. See [schema and upgrade notes](https://github.com/povverster/zi-app-db/blob/main/docs/02-schema-and-app.md) for feature-specific data responsibilities.
 

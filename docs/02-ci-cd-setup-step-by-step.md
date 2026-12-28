@@ -21,7 +21,7 @@ Ubuntu ── outbound ──→ GitHub for deploy files and GHCR for web and AP
 | --- | --- | --- |
 | [1–5](#1-check-the-repositories) | GitHub and your computer | Green required checks, protected branches and verified packages |
 | [6–7](#6-prepare-ubuntu-dns-and-docker) | DNS provider and VM | Docker runs under the deployment user and can read both images |
-| [8–10](#8-configure-the-database-and-first-administrator) | VM, your computer and GitHub | Private database configuration and scoped deployment credentials |
+| [8–10](#8-configure-the-database) | VM, your computer and GitHub | Private database configuration and scoped deployment credentials |
 | [11–13](#11-run-the-first-deployment) | GitHub, browser and VM | HTTPS site, working accounts and a verified backup |
 | [14–16](#14-enable-and-test-automatic-deployment) | GitHub and browser | Automatic releases, a rollback exercise and operator handoff |
 
@@ -178,27 +178,23 @@ unset api_image web_image
 
 **Check** — both pulls succeed. `git -C "$HOME/zi-staging/deploy" status --short --branch` reports a clean `main`. If a pull fails, check the reader's package access and token expiry. Do not make private packages public to fix access.
 
-## 8. Configure the database and first administrator
+## 8. Configure the database
 
-Still as **ziapp**, generate two different database passwords and a separate random part for the first admin password in a private terminal.
+Still as **ziapp**, generate two different database passwords in a private terminal.
 
 ```bash
 openssl rand -hex 32
 openssl rand -hex 32
-openssl rand -hex 24
 nano "$HOME/zi-staging/staging.env"
 ```
 
-Save each secret securely in your team's password manager. Keep one `NAME=value` per line with no spaces around `=`. Replace the six values in the file. Do not include backticks, quotation marks or placeholders.
+Save each secret securely in your team's password manager. Keep one `NAME=value` per line with no spaces around `=`. Replace the three values in the file. Do not include backticks, quotation marks or placeholders.
 
 | Setting | What to enter |
 | --- | --- |
 | `STAGING_DOMAIN` | Your lowercase DNS hostname only, without `https://`, a path or a port |
 | `DB_ADMIN_PASSWORD` | First 64-character lowercase hex output, for PostgreSQL initialization |
 | `DB_APP_PASSWORD` | Second 64-character lowercase hex output, for the separate `ziapp` database role |
-| `BOOTSTRAP_ENABLED` | `true` for this first launch only |
-| `BOOTSTRAP_EMAIL` | The staging administrator's login email |
-| `BOOTSTRAP_PASSWORD` | The third random output with an uppercase letter, lowercase letter, digit and `!` appended. Avoid `$` and `#` in this file. |
 
 In nano press **Ctrl+O**, **Enter**, **Ctrl+X**. Check `stat -c '%a %n' "$HOME/zi-staging/staging.env"` shows `600`. Database passwords initialize the empty volume only. Changing this file alone cannot rotate existing roles. Keep it outside Git and out of logs. Avoid printing resolved Compose configuration.
 
@@ -271,7 +267,7 @@ For fine-grained tokens open **GitHub profile → Settings → Developer setting
 4. Expand **Verify merged heads, successful CI and exact image evidence**. Compare the three commit IDs against GitHub. The next step sends the verified release to the receiver. It pulls the images, starts PostgreSQL, captures a pre-migration backup, runs EF migrations and starts the services.
 5. Expect the job to confirm the HTTPS hostname and record `current.json`. If it fails, leave the app switches off. Use the [symptom table](03-operations.md#find-the-problem). A failure after a migration can leave partially updated services. Inspect the actual containers before retrying.
 
-## 12. Verify HTTPS and close first-account setup
+## 12. Verify HTTPS and create the first accounts
 
 From **PowerShell on your computer** run these two checks.
 
@@ -280,11 +276,11 @@ From **PowerShell on your computer** run these two checks.
 (Invoke-WebRequest https://stage.your-domain.tld/portfolios).StatusCode
 ```
 
-Expect `Healthy` and `200`. Open the website in a browser. Verify the certificate and sign in using the initial administrator account from step 8. Confirm the portfolio page opens after a refresh.
+Expect `Healthy` and `200`. Open the website in a browser and verify the certificate.
 
-1. In the **VM shell as ziapp**, open `nano "$HOME/zi-staging/staging.env"`. Set `BOOTSTRAP_ENABLED=false`. Clear the other two values, leaving `BOOTSTRAP_EMAIL=` and `BOOTSTRAP_PASSWORD=`. Save the file. Leave both database passwords unchanged.
-2. Repeat step 11's **Run workflow** action on `main`. Compose reads the changed settings. No new account should be created.
-3. Sign out and back in as the existing administrator. Use **Create account** to give a tester their own login. In a private browser window sign in as that user. Verify the tester cannot create users or see another user's portfolios.
+1. In the **VM shell as ziapp**, run `cd "$HOME/zi-staging/deploy"`, then create the first administrator with your own email and name: `bash scripts/create-user.sh staging you@example.com "Your Name" --admin`. Choose a password from your password manager. See [Create a user](03-operations.md#create-a-user) for the messages.
+2. Sign in on the website with that account. Confirm **Create account** is in the menu and **Portfolios** is not. Administrator accounts have no portfolios.
+3. Use **Create account** to give a tester their own login with the **User** role. In a private browser window sign in as that user. Confirm the portfolio page opens after a refresh. Verify the tester cannot create users or see another user's portfolios.
 4. Use the [account-to-report checks](https://github.com/povverster/zi-app-web/blob/main/docs/release-checks.md) as a manual test with fictional data. Never direct a disposable automated harness at the shared site.
 
 ## 13. Take and verify the first populated backup
@@ -323,7 +319,7 @@ For schema changes follow the [database incident procedure](03-operations.md#pau
 
 - [ ] All four protected branches report the required checks. Both app images have verified release records.
 - [ ] HTTPS, sign-in, account isolation, the report journey and all three automatic deployment paths passed.
-- [ ] Bootstrap credentials have been removed. Each teammate has an individual test account.
+- [ ] Each teammate has an individual test account.
 - [ ] A retrieved off-host backup was restored in isolation. Record the recovery time and outcome. Assign owners for backup frequency, retention, capacity monitoring and alerts.
 - [ ] Record the URL, run links, credential owners and renewal dates privately. Before expiry, issue replacement tokens with the same scopes, replace them in their original locations, verify access, then revoke the old tokens.
 - [ ] Share the site URL and [daily workflow](01-team-workflow.md). Keep the [VM reference](02-ubuntu-staging.md), [operations guide](03-operations.md) and [recovery tutorial](06-backup-and-restore.md) available to operators.
