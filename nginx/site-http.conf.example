@@ -1,0 +1,16 @@
+# ZiApp on port 80: certificate renewal and the redirect to HTTPS.
+# Install this file first. Certbot needs it before the HTTPS file can work.
+# The setup guide fills in __SITE_DOMAIN__.
+server {
+	listen 80;
+	listen [::]:80;
+	server_name __SITE_DOMAIN__ www.__SITE_DOMAIN__;
+
+	location /.well-known/acme-challenge/ {
+		root /var/www/html;
+	}
+
+	location / {
+		return 301 https://__SITE_DOMAIN__$request_uri;
+	}
+}

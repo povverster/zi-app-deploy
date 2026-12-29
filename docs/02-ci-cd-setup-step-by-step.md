@@ -1,18 +1,19 @@
 # Set up ZiApp CI/CD on GitHub and Ubuntu
 
-This tutorial takes a repository administrator and a server administrator through a complete staging installation. At the end, merging an approved web, API or deployment pull request updates a working HTTPS test site. Local database changes run their own tests. For everyday code changes use the [developer workflow](01-team-workflow.md).
+This tutorial takes a repository administrator and a server administrator through a complete installation of staging and production on one Ubuntu VM. At the end, merging an approved web, API or deployment pull request updates a working HTTPS test site. You decide when a tested release goes to production. Local database changes run their own tests. For everyday code changes use the [developer workflow](01-team-workflow.md).
 
 ## What you need
 
 - GitHub admin access to the four ZiApp repositories with their workflow files and `main` branches, permissions to create packages, and an account able to read both app images.
-- A dedicated Ubuntu 24.04 LTS x86-64 VM, a stable public IP, control of one DNS hostname, a sudo account with personal SSH key access, and a working provider console. Use a fresh host for this installation.
+- An Ubuntu 24.04 or 26.04 LTS x86-64 VM with at least 4 GB of memory, a stable public IP, control of two DNS hostnames, a sudo account with personal SSH key access, and a working provider console. The VM may already host other websites through nginx. ZiApp then runs beside them.
 - A trusted computer with Git, PowerShell and OpenSSH, a password manager and private storage for backups. Use fictional accounts and portfolios for testing.
 - A second isolated host for the restore exercise. Never test recovery by overwriting the staging database.
 
-Run each block on the machine specified. Replace `stage.your-domain.tld` with your DNS name and `adminuser` with your own VM administrator login. The commands use SSH port 22 and the service account `ziapp`. If your server uses a different SSH port, change the firewall, SSH command, known-hosts entry and `SSH_PORT` together. Run commands in order and resolve any error before continuing.
+Run each block on the machine specified. Replace `stage.your-domain.tld` with your staging name, `invest.your-domain.tld` with your production name and `adminuser` with your own VM administrator login. The commands use SSH port 22 and the service account `ziapp`. If your server uses a different SSH port, change the firewall, SSH command, known-hosts entry and `SSH_PORT` together. Run commands in order and resolve any error before continuing.
 
 ```text
-Browser ── HTTPS 443 ──→ Caddy and web ──→ API ──→ PostgreSQL
+Browser ── HTTPS 443 ──→ nginx ──→ staging web ──→ staging API ──→ staging PostgreSQL
+                           └──→ production web ──→ production API ──→ production PostgreSQL
 GitHub Actions ── restricted SSH ──→ deployment receiver on Ubuntu
 Ubuntu ── outbound ──→ GitHub for deploy files and GHCR for web and API images
 ```
@@ -21,9 +22,10 @@ Ubuntu ── outbound ──→ GitHub for deploy files and GHCR for web and AP
 | --- | --- | --- |
 | [1–5](#1-check-the-repositories) | GitHub and your computer | Green required checks, protected branches and verified packages |
 | [6–7](#6-prepare-ubuntu-dns-and-docker) | DNS provider and VM | Docker runs under the deployment user and can read both images |
-| [8–10](#8-configure-the-database) | VM, your computer and GitHub | Private database configuration and scoped deployment credentials |
+| [8–10](#8-configure-the-database) | VM, your computer and GitHub | Private database configuration, nginx with HTTPS and scoped deployment credentials |
 | [11–13](#11-run-the-first-deployment) | GitHub, browser and VM | HTTPS site, working accounts and a verified backup |
 | [14–16](#14-enable-and-test-automatic-deployment) | GitHub and browser | Automatic releases, a rollback exercise and operator handoff |
+| [17](#17-add-production) | VM and browser | A separate production site that you update by hand |
 
 ## 1. Check the repositories
 
@@ -78,10 +80,10 @@ If the plan or repository visibility makes a control unavailable, consult [GitHu
 
 ## 6. Prepare Ubuntu, DNS and Docker
 
-Use an Ubuntu 24.04 LTS x86-64 VM, a stable public address and a DNS name you control. Throughout this guide replace `stage.your-domain.tld` with your actual hostname. Keep a separate administrator login and working provider console. Use synthetic test portfolios only.
+Use an Ubuntu 24.04 or 26.04 LTS x86-64 VM, a stable public address and DNS names you control. Throughout this guide replace `stage.your-domain.tld` with your actual hostname. Keep a separate administrator login and working provider console. Use synthetic test portfolios only on staging.
 
-1. Point a DNS **A** record for that name to the VM. Publish **AAAA** only if IPv6 also reaches it. Use direct DNS for the initial setup. Avoid another proxy or service on the same ports.
-2. Permit inbound TCP **80** and **443** for [Caddy HTTPS](https://caddyserver.com/docs/automatic-https) and allow key-based SSH from your administrators and the deployment runner. GitHub-hosted runners need a route to SSH. If your firewall only allows your office IP, arrange controlled runner access before enabling deployment. Keep database and API ports private. Verify the provider firewall as well as the host. Allow outbound DNS, HTTPS to GitHub, registries and certificate services, and SSH to GitHub for Git fetch.
+1. Point DNS **A** records for the staging name, the production name and the `www.` form of each to the VM. Publish **AAAA** only if IPv6 also reaches it. Use direct DNS for the initial setup.
+2. Permit inbound TCP **80** and **443** for nginx and allow key-based SSH from your administrators and the deployment runner. GitHub-hosted runners need a route to SSH. If your firewall only allows your office IP, arrange controlled runner access before enabling deployment. Keep database and API ports private. Verify the provider firewall as well as the host. Allow outbound DNS, HTTPS to GitHub, registries and certificate services, and SSH to GitHub for Git fetch.
 3. From **PowerShell on your computer**, check DNS and SSH. Compare the first SSH host fingerprint with the one shown by `sudo ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` in the provider's trusted console. Stop on a mismatch.
 
 ```powershell
@@ -94,7 +96,7 @@ Expect the correct address, `TcpTestSucceeded : True` and a shell on Ubuntu. Ver
 
 ### Install Docker and create the service account
 
-As your normal **VM administrator**, install updates, reboot if required, and verify a second key-based administrator session before changing SSH policy. On a fresh Ubuntu 24.04 amd64 machine with no Docker packages, use the [Docker Ubuntu repository instructions](https://docs.docker.com/engine/install/ubuntu/) below. If you already have Docker, check the installed versions and use the official upgrade instructions instead of replacing a working installation. Use the Compose plugin supporting `up --wait`.
+As your normal **VM administrator**, install updates, reboot if required, and verify a second key-based administrator session before changing SSH policy. On an Ubuntu 24.04 or 26.04 amd64 machine with no Docker packages, use the [Docker Ubuntu repository instructions](https://docs.docker.com/engine/install/ubuntu/) below. If you already have Docker, check the installed versions and use the official upgrade instructions instead of replacing a working installation. Use the Compose plugin supporting `up --wait`.
 
 ```bash
 sudo apt update
@@ -102,10 +104,10 @@ sudo apt install -y ca-certificates curl git openssh-server openssl python3 util
 sudo install -m 0755 -d /etc/apt/keyrings
 sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
 sudo chmod a+r /etc/apt/keyrings/docker.asc
-sudo tee /etc/apt/sources.list.d/docker.sources >/dev/null <<'EOF'
+sudo tee /etc/apt/sources.list.d/docker.sources >/dev/null <<EOF
 Types: deb
 URIs: https://download.docker.com/linux/ubuntu
-Suites: noble
+Suites: $(. /etc/os-release && echo "$VERSION_CODENAME")
 Components: stable
 Architectures: amd64
 Signed-By: /etc/apt/keyrings/docker.asc
@@ -117,7 +119,19 @@ sudo docker version
 sudo docker compose version
 ```
 
-Check both Docker client and server versions and a Compose version. If any command failed, resolve it before creating the service account. Create this user once. Skip creation if the staging administrator has already prepared it.
+Check both Docker client and server versions and a Compose version. If any command failed, resolve it before continuing. Installing Docker does not change nginx or your other sites.
+
+Run `swapon --show`. If it prints nothing, the VM has no swap. Add 2 GB so a short memory peak does not stop a database:
+
+```bash
+sudo fallocate -l 2G /swapfile
+sudo chmod 600 /swapfile
+sudo mkswap /swapfile
+sudo swapon /swapfile
+echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
+```
+
+Now create the service account. Create this user once. Skip creation if the staging administrator has already prepared it.
 
 ```bash
 sudo adduser --disabled-password --gecos "" ziapp
@@ -125,7 +139,7 @@ sudo usermod -aG docker ziapp
 sudo -iu ziapp
 ```
 
-The last line opens a shell as the new deployment user. Its home should be `/home/ziapp`. The [Docker group grants root-level access](https://docs.docker.com/engine/install/linux-postinstall/). Reserve this VM for staging. Do not let teammates share this login or reuse production credentials.
+The last line opens a shell as the new deployment user. Its home should be `/home/ziapp`. The [Docker group grants root-level access](https://docs.docker.com/engine/install/linux-postinstall/). Both environments run under this user, so anyone who controls it controls production too. Do not share this login. Use different passwords for staging and production.
 
 **Check** — run `whoami` and `docker info >/dev/null` in the new session. Expect `ziapp` and no Docker error. From a separate computer use `Resolve-DnsName stage.your-domain.tld` in PowerShell. Check the returned address against the VM. Verify the website in step 12.
 
@@ -188,11 +202,11 @@ openssl rand -hex 32
 nano "$HOME/zi-staging/staging.env"
 ```
 
-Save each secret securely in your team's password manager. Keep one `NAME=value` per line with no spaces around `=`. Replace the three values in the file. Do not include backticks, quotation marks or placeholders.
+Save each secret securely in your team's password manager. Keep one `NAME=value` per line with no spaces around `=`. Fill in the three values below and leave the other lines as they are. Do not include backticks, quotation marks or placeholders.
 
 | Setting | What to enter |
 | --- | --- |
-| `STAGING_DOMAIN` | Your lowercase DNS hostname only, without `https://`, a path or a port |
+| `SITE_DOMAIN` | Your lowercase staging hostname only, without `https://`, `www.`, a path or a port |
 | `DB_ADMIN_PASSWORD` | First 64-character lowercase hex output, for PostgreSQL initialization |
 | `DB_APP_PASSWORD` | Second 64-character lowercase hex output, for the separate `ziapp` database role |
 
@@ -203,8 +217,81 @@ In nano press **Ctrl+O**, **Enter**, **Ctrl+X**. Check `stat -c '%a %n' "$HOME/z
 ```bash
 cd "$HOME/zi-staging/deploy"
 API_IMAGE=unused-api:local WEB_IMAGE=unused-web:local docker compose -p ziapp-staging \
-  --env-file ../staging.env -f compose.staging.yml config --quiet
+  --env-file ../staging.env -f compose.yml config --quiet
 ```
+
+If `WEB_PORT` or `EDGE_PREFIX` is already used on this VM, choose a free value now. `sudo ss -ltn` lists used ports and `ip route` lists used networks.
+
+### Configure nginx and HTTPS
+
+nginx runs directly on Ubuntu, owns ports 80 and 443 and handles certificates. ZiApp listens only inside the VM. Run this part as your **VM administrator**, not as `ziapp`. Type `exit` to leave the `ziapp` shell.
+
+1. Check what is installed. If nginx already serves other sites, keep it and skip its installation.
+
+```bash
+command -v nginx certbot
+sudo apt install -y nginx certbot   # only for the ones that are missing
+sudo nginx -t
+```
+
+**Stop if `nginx -t` reports an error.** Fix the existing configuration first.
+
+2. Check that nginx refuses unknown HTTPS names. Without a default HTTPS server, the first site in the folder answers for every name that points to this VM.
+
+```bash
+sudo nginx -T 2>/dev/null | grep -E 'listen .*443.*default_server'
+```
+
+If it prints nothing, enable the default HTTPS file you already have, or create `/etc/nginx/sites-available/default-https.conf` with this content and link it into `sites-enabled`:
+
+```nginx
+server {
+	listen 443 ssl default_server;
+	listen [::]:443 ssl default_server;
+	server_name _;
+	ssl_reject_handshake on;
+}
+```
+
+3. Fill in the four values and create the port 80 file. Keep this terminal open for the next steps.
+
+```bash
+environment=staging
+site=stage.your-domain.tld
+port=8081
+examples=/home/ziapp/zi-staging/deploy/nginx
+
+fill() {
+  sudo sed -e "s/__ENVIRONMENT__/$environment/g" -e "s/__SITE_DOMAIN__/$site/g" \
+    -e "s/__WEB_PORT__/$port/g" "$examples/$1" | sudo tee "/etc/nginx/sites-available/$2" >/dev/null
+  sudo ln -s "/etc/nginx/sites-available/$2" "/etc/nginx/sites-enabled/$2"
+}
+
+fill site-http.conf.example "ziapp-$environment-http.conf"
+sudo nginx -t && sudo systemctl reload nginx
+```
+
+nginx reloads only if the test passes, so a mistake does not affect your other sites. To undo, remove the new link from `sites-enabled` and reload.
+
+4. Request the certificate. This covers the name with and without `www.` and renews automatically.
+
+```bash
+sudo mkdir -p /var/www/html
+sudo certbot certonly --webroot -w /var/www/html -d "$site" -d "www.$site" \
+  --deploy-hook "systemctl reload nginx"
+```
+
+Continue only after `Successfully received certificate`.
+
+5. Create the HTTPS file.
+
+```bash
+fill site-https.conf.example "ziapp-$environment-https.conf"
+sudo nginx -t && sudo systemctl reload nginx
+curl -sS -o /dev/null -w '%{http_code}\n' "https://$site/health"
+```
+
+**Check** — expect `502`. HTTPS works and nginx is waiting for ZiApp, which is not running yet. Open your other websites and confirm they still work.
 
 ## 9. Give GitHub Actions restricted SSH access
 
@@ -324,4 +411,86 @@ For schema changes follow the [database incident procedure](03-operations.md#pau
 - [ ] Record the URL, run links, credential owners and renewal dates privately. Before expiry, issue replacement tokens with the same scopes, replace them in their original locations, verify access, then revoke the old tokens.
 - [ ] Share the site URL and [daily workflow](01-team-workflow.md). Keep the [VM reference](02-ubuntu-staging.md), [operations guide](03-operations.md) and [recovery tutorial](06-backup-and-restore.md) available to operators.
 
-This completes staging. Production requires its own release process.
+## 17. Add production
+
+Production is a second copy of ZiApp on the same VM. It has its own database, passwords, sign-in keys, network and backups. It never updates by itself. You run one command to give it the exact release that staging last verified. GitHub has no access to it.
+
+Finish steps 11–13 first, so that staging works.
+
+### Prepare it once
+
+As **ziapp on the VM**:
+
+```bash
+install -d -m 700 "$HOME/zi-production"
+cd "$HOME/zi-production"
+umask 022
+git clone --branch main --single-branch git@github.com:povverster/zi-app-deploy.git deploy
+install -m 700 deploy/scripts/promote.sh "$HOME/zi-production/promote.sh"
+install -m 600 deploy/production.env.example "$HOME/zi-production/production.env"
+openssl rand -hex 32
+openssl rand -hex 32
+nano "$HOME/zi-production/production.env"
+```
+
+Enter the production hostname in `SITE_DOMAIN` and the two **new** passwords. Never copy them from staging. Save them in your password manager.
+
+Then repeat [Configure nginx and HTTPS](#configure-nginx-and-https) from point 3 as the **VM administrator** with these values:
+
+```bash
+environment=production
+site=invest.your-domain.tld
+port=8082
+examples=/home/ziapp/zi-production/deploy/nginx
+```
+
+Expect `502` again at the end.
+
+### Release to production
+
+As **ziapp on the VM**, every time you want to update production:
+
+```bash
+bash "$HOME/zi-production/promote.sh"
+```
+
+It shows the release from staging and the one in production, and asks you to type `production`. On an API change it stops the production API, saves a verified backup and updates the database before starting the new version. Expect `Verified https://…` at the end. If it fails, do not repeat it blindly. Follow [find the problem](03-operations.md#find-the-problem).
+
+Create the administrator and then a separate account for your own portfolios:
+
+```bash
+cd "$HOME/zi-production/deploy"
+bash scripts/create-user.sh production admin@your-domain.tld "Your Name" --admin
+bash scripts/create-user.sh production you@your-domain.tld "Your Name"
+```
+
+### Set up backups before entering real data
+
+1. Take a backup and check it.
+
+```bash
+cd "$HOME/zi-production/deploy"
+bash scripts/backup.sh production
+read -rp "Paste the complete backup directory path: " archive
+bash scripts/restore.sh production "$archive"
+```
+
+2. Run `crontab -e` as `ziapp` and add this line for a backup every night at 03:15. It keeps the latest 30 manual backups and **deletes older manual ones**.
+
+```text
+15 3 * * * cd "$HOME/zi-production/deploy" && bash scripts/backup.sh production --keep 30 >> "$HOME/zi-production/backup.log" 2>&1
+```
+
+The next day, check that `~/zi-production/backup.log` ends with `Verified manual backup`.
+
+3. Copy backups off the VM regularly. If the VM is lost, backups stored only on it are lost too. From **PowerShell on your computer**, into a private folder outside Git and shared drives:
+
+```powershell
+scp -r adminuser@invest.your-domain.tld:/home/ziapp/zi-production/backups D:\private\ziapp-backups
+```
+
+The administrator login must be able to read that folder. The archives contain your real data and are not encrypted.
+
+4. Practice a restore from a copy on [a separate machine](06-backup-and-restore.md#4-prepare-a-separate-recovery-vm).
+
+**Check** — `https://invest.your-domain.tld/health` shows `Healthy`. A staging account cannot sign in to production. A restore from an off-VM copy has worked. Now you can enter real data.

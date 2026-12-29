@@ -9,8 +9,16 @@ Planned work and development instructions are in [AGENTS.md](AGENTS.md).
 
 ## [Unreleased]
 
+### Added
+
+- Added a separate production environment on the same VM, with its own database, passwords, keys, network and backups. `promote.sh` deploys the release that staging last verified, only after the operator confirms it.
+- Added nginx site examples, so ZiApp can share a VM with other websites. They add a sign-in limit per visitor and keep both sites out of search results.
+- The rehearsal starts staging and production side by side and checks that accounts and backups cannot cross between them.
+
 ### Changed
 
+- **Breaking:** nginx on the host now handles HTTPS. The web container listens only on a loopback port and needs a web image that supports `TRUSTED_PROXY`. `compose.staging.yml` is now `compose.yml`. In `staging.env`, rename `STAGING_DOMAIN` to `SITE_DOMAIN` and add `ZIAPP_ENVIRONMENT`, `WEB_PORT` and `EDGE_PREFIX` from the example. Reinstall `receive.sh`.
+- The setup guide supports Ubuntu 26.04 and a VM that already hosts other sites.
 - The setup and operations guides use a separate user account for portfolios, because super administrators no longer have them.
 
 ### Security

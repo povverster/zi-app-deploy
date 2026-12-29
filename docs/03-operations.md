@@ -9,12 +9,12 @@ If the site looks wrong, find the newest [Deploy staging run](https://github.com
 Run from `zi-app-deploy` with Docker Desktop using Linux containers, Python 3.10+ and the API and web sibling checkouts. Use a fresh PowerShell window without exported deployment settings. The following commands validate configuration with placeholders. They do not start services.
 
 ```powershell
-$env:STAGING_DOMAIN = "localhost"
 $env:DB_ADMIN_PASSWORD = "validation-only"
 $env:DB_APP_PASSWORD = "validation-only"
 $env:API_IMAGE = "zi-staging-check-api:local"
 $env:WEB_IMAGE = "zi-staging-check-web:local"
-docker compose --env-file staging.env.example -f compose.staging.yml config --quiet
+docker compose --env-file staging.env.example -f compose.yml config --quiet
+docker compose --env-file production.env.example -f compose.yml config --quiet
 $env:PYTHONPATH = "scripts"
 python -B -m unittest discover -s tests -v
 ```
@@ -29,7 +29,7 @@ docker build -t zi-staging-check-web:local ../zi-app-web
 python -B scripts/rehearse.py
 ```
 
-The rehearsal creates its own uniquely named Compose project, volumes, passwords and administrator. It uses random loopback ports and trusts the temporary local certificate only inside its Python client. It applies migrations twice, verifies HTTPS, deep links, health, CSRF, login and secure cookies, restores a database backup into a second isolated Compose project, checks the test account as the app role, refuses a second restore over data and verifies that the session survives API replacement. Expect `Session survived API replacement` and a successful exit after cleanup. It removes only the rehearsal projects’ temporary volumes. If another network already uses `172.29.231.0/24`, set `$env:EDGE_PREFIX` to the first three octets of a free private /24 before the rehearsal. Close the shell to discard the variables.
+The rehearsal starts staging and production side by side in uniquely named Compose projects with their own volumes, passwords and administrators. The script takes the place of nginx and connects to random loopback ports. In both environments it applies migrations twice, checks deep links, health, CSRF, login and secure cookies, and restores a backup into a separate database as the app role. It verifies that an account from one environment cannot sign in to the other, that a backup cannot be used in the wrong environment or over existing data, and that sessions survive an API replacement. Expect `Sessions survived a production API replacement` and a successful exit after cleanup. It removes only its own temporary volumes. It does not test nginx or certificates. It needs the networks `172.29.231.0/24` and `172.29.232.0/24` to be free. Close the shell to discard the variables.
 
 This runs without GitHub credentials. Separately run the web [account-to-report browser checks](https://github.com/povverster/zi-app-web/blob/main/docs/release-checks.md) against their own disposable API. Never point the test harness at staging or a personal database.
 
@@ -41,7 +41,7 @@ This runs without GitHub credentials. Separately run the web [account-to-report 
 4. [deploy.py](../scripts/deploy.py) verifies input and settings, records `candidate.json`, pulls images and waits for PostgreSQL. On a changed API digest, including first install, it stops the API, dumps `ziapp_staging`, hashes and reads the complete archive and runs the API's one-shot `--migrate` command. Expect brief downtime. An unchanged API skips these steps. Review schema changes for compatibility before merging.
 5. Compose starts the services. A local HTTPS request using the real hostname and certificate must return database readiness, the application shell at `/portfolios` and an antiforgery token. Success promotes the candidate to `current.json` and retains the previous different release as `previous.json`. This records verified releases. It cannot guarantee the current state after a later failure.
 
-The VM stores these records under `/home/ziapp/zi-staging` with `deploy/`, `staging.env`, `receive.sh` and `backups/`. Only `deploy/` is a Git checkout. PostgreSQL, authentication keys and Caddy state have separate persistent Docker volumes. Keep the VM disk, snapshots, backups and keys private.
+The VM stores these records under `/home/ziapp/zi-staging` with `deploy/`, `staging.env`, `receive.sh` and `backups/`. Only `deploy/` is a Git checkout. PostgreSQL and authentication keys have separate persistent Docker volumes. Keep the VM disk, snapshots, backups and keys private.
 
 ## Check the site
 
@@ -99,8 +99,10 @@ Add `--admin` for a super administrator. Administrators have no portfolios, so c
 | Dirty checkout or stale deployment files | Inspect `git -C deploy status` and the requested revision. Preserve local work and resolve it with the maintainer. Keep settings outside the repo. Check the read-only GitHub deploy key and installed receiver version. |
 | Image pull denied | As `ziapp` renew the GHCR login and confirm the package reader can download both private packages. |
 | DB initialization or backup failure | Check disk space, PostgreSQL status and the two original database credentials. Stop retries until the cause is known. A failed backup can leave the API stopped. |
+| nginx shows 502 | nginx works and ZiApp does not answer. Check the containers of that environment and that `WEB_PORT` matches the port in the nginx site. |
+| Page loads but sign-in returns 429 | Too many attempts from one address. Wait a minute. |
 | Migration or health failure | Follow the recovery section. Review API and DB logs locally. Check DNS, IPv6, 80/443 reachability, certificate issuance, subnet conflicts and key volume access. |
-| Login fails after replacement | Confirm the same public HTTPS hostname, Caddy proxy address and persistent `keys` volume. `create-user.sh` cannot reset a forgotten password. |
+| Login fails after replacement | Confirm the same public HTTPS hostname, the `X-Forwarded-Proto` line in the nginx site, the `EDGE_PREFIX` addresses and the persistent `keys` volume. `create-user.sh` cannot reset a forgotten password. |
 
 ## Retry safely
 
@@ -117,4 +119,11 @@ Add `--admin` for a super administrator. Administrators have no portfolios, so c
 - **Backup limits** — see the [manual backup, retention and isolated restore guide](06-backup-and-restore.md). Automatic backups precede API migrations only. A later attempt can capture a partially migrated state. Identify the last known good archive by time and release. Keep encrypted copies off the VM and rehearse recovery.
 - **Credential or receiver change** — pause deployments, replace the affected credential, verify the new connection, revoke the old access and record its expiry. If a key leaked, revoke it immediately. To refresh the installed receiver after a reviewed change, verify the checkout matches the reviewed commit, then as `ziapp` run `install -m 700 "$HOME/zi-staging/deploy/scripts/receive.sh" "$HOME/zi-staging/receive.sh"` while idle. Restore the switches in the order in the [setup guide](02-ci-cd-setup-step-by-step.md).
 
-There is no production workflow. Production needs its own access controls, independently verified recovery and monitoring, and a separate release decision.
+## Production
+
+GitHub never deploys production. As `ziapp`, run `bash "$HOME/zi-production/promote.sh"` to release what staging last verified. See [step 17](02-ci-cd-setup-step-by-step.md#17-add-production).
+
+- For the checks above, replace `staging` with `production` in folder, project and script arguments.
+- Before a release, test the change on staging and make sure a recent off-VM backup exists.
+- To go back to an older version, revert the change through a PR, let staging verify it, then promote it. A database change is not undone this way. Follow the database rules above.
+- `promote.sh` is installed outside the checkout. After a reviewed change to it, run `install -m 700 "$HOME/zi-production/deploy/scripts/promote.sh" "$HOME/zi-production/promote.sh"`.

@@ -1,4 +1,4 @@
-"""Run only on the staging VM, under the receiver's lock."""
+"""Run only on the VM. receive.sh (staging) or promote.sh (production) holds the lock."""
 import json
 import os
 from pathlib import Path
@@ -9,6 +9,7 @@ import time
 
 from release import repository, require
 from backup import backup
+from settings import compose_command, load, settings_file
 
 
 def validate_release(release, checkout):
@@ -21,21 +22,8 @@ def validate_release(release, checkout):
                 f"Invalid {service} digest")
 
 
-def hostname(settings):
-    require(settings.stat().st_mode & 0o077 == 0, "Run chmod 600 on staging.env")
-    values = dict(line.split("=", 1) for line in settings.read_text().splitlines()
-                  if line and not line.startswith("#"))
-    domain = values["STAGING_DOMAIN"]
-    require(re.fullmatch(r"[a-z0-9][a-z0-9.-]*\.[a-z]{2,}", domain)
-            and not domain.endswith(".example.com"), "Use the VM's real hostname without https://")
-    for key in ("DB_ADMIN_PASSWORD", "DB_APP_PASSWORD"):
-        require(re.fullmatch("[a-f0-9]{64}", values[key]), f"Generate {key} with openssl rand -hex 32")
-    require(values["DB_ADMIN_PASSWORD"] != values["DB_APP_PASSWORD"], "Use two distinct passwords")
-    return domain
-
-
 def check_site(domain):
-    # Check this machine, even if public DNS has not converged. Validate TLS.
+    # Go through nginx on this machine, even if public DNS has not converged. Validate TLS.
     for _ in range(45):
         try:
             def read(path):
@@ -47,12 +35,12 @@ def check_site(domain):
         except (subprocess.CalledProcessError, ValueError):
             pass
         time.sleep(3)
-    raise RuntimeError("HTTPS, database readiness, SPA or antiforgery check failed")
+    raise RuntimeError("nginx, HTTPS, database readiness, SPA or antiforgery check failed")
 
 
-def deploy(release, root):
-    settings = root / "staging.env"
-    domain = hostname(settings)
+def deploy(release, environment, root):
+    site = load(environment, root)
+    command = compose_command(site, settings_file(environment, root))
     current = root / "current.json"
     previous = json.loads(current.read_text()) if current.exists() else {}
     candidate = root / "candidate.json"
@@ -60,26 +48,26 @@ def deploy(release, root):
     env = dict(os.environ, API_IMAGE=release["api"], WEB_IMAGE=release["web"])
 
     def compose(*args, **kwargs):
-        return subprocess.run(["docker", "--context", "default", "compose", "-p", "ziapp-staging", "--env-file", str(settings),
-                        "-f", "compose.staging.yml", *args], check=True, env=env, **kwargs)
+        return subprocess.run([*command, *args], check=True, env=env, **kwargs)
 
     compose("config", "--quiet")
     compose("pull")
     compose("up", "-d", "--wait", "--wait-timeout", "100", "db")
     if release["api"] != previous.get("api"):
         compose("stop", "api")
-        backup(compose, root / "backups", domain, "pre-migration")
+        backup(compose, root / "backups", site, "pre-migration")
         compose("run", "--rm", "--no-deps", "-T", "api", "--migrate")
     compose("up", "-d", "--pull", "never")
-    check_site(domain)
+    check_site(site.domain)
     if previous and previous != release:
         (root / "previous.json").write_text(json.dumps(previous, indent=2) + "\n")
     candidate.replace(current)
-    print(f"Verified https://{domain} and recorded current.json", flush=True)
+    print(f"Verified https://{site.domain} and recorded current.json", flush=True)
 
 
 if __name__ == "__main__":
     os.umask(0o077)
+    require(len(sys.argv) == 2, "Use: deploy.py staging|production")
     payload = json.load(sys.stdin)
     validate_release(payload, subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip())
-    deploy(payload, Path.cwd().parent)
+    deploy(payload, sys.argv[1], Path.cwd().parent)

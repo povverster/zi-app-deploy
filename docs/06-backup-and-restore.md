@@ -1,6 +1,6 @@
-# Staging database backup and recovery
+# Database backup and recovery
 
-Use this walkthrough as the Ubuntu operator after [server setup](02-ci-cd-setup-step-by-step.md). Practice first with made-up data. For a developer computer see [the local tutorial](https://github.com/povverster/zi-app-db/blob/main/docs/01-backup-and-restore.md). For a software rollback see [pause and recovery](03-operations.md#pause-recover-and-roll-back).
+Use this walkthrough as the Ubuntu operator after [server setup](02-ci-cd-setup-step-by-step.md). Practice first with made-up data. The commands use staging. For production use `~/zi-production`, `production.env`, the project `ziapp-production` and the argument `production`. For a developer computer see [the local tutorial](https://github.com/povverster/zi-app-db/blob/main/docs/01-backup-and-restore.md). For a software rollback see [pause and recovery](03-operations.md#pause-recover-and-roll-back).
 
 | Goal | Where to run it | Effect |
 | --- | --- | --- |
@@ -9,7 +9,7 @@ Use this walkthrough as the Ubuntu operator after [server setup](02-ci-cd-setup-
 | Restore for a drill | **Separate, isolated recovery VM** | Writes only to a fresh, empty staging database after explicit confirmation |
 | Replace a live database | Outside this procedure | Requires an approved recovery plan and a rollback point |
 
-**Never delete a volume or empty tables to get past a refusal.** The scripts accept only `staging`. They share the deployment lock. If it is busy, wait for the active job to finish. Never delete the lock file to force access.
+**Never delete a volume or empty tables to get past a refusal.** Each script needs `staging` or `production` and refuses an archive from the other environment. They share that environment's deployment lock. If it is busy, wait for the active job to finish. Never delete the lock file to force access.
 
 ## 1. Know what is protected
 
@@ -17,7 +17,7 @@ Each folder contains a PostgreSQL custom archive of `ziapp_staging` and a JSON m
 
 - On every **changed API digest**, including first install, deployment stops the API, backs up the database and checks that every archive record can be read before running migrations. The first such archive can be empty. A retry can contain a partially upgraded schema. Record the last good release and its time.
 - Web-only changes and unchanged API images skip the migration backup. The scripts do not install a timer, copy archives off the VM or encrypt them. Arrange those separately. A snapshot on the same disk cannot cover loss of that disk.
-- This is one database. Cluster roles, role passwords, PostgreSQL configuration, environment files, authentication keys and Caddy certificates are separate. Keep the settings, key recovery instructions and verified release identifiers in appropriate protected storage. Recovery creates the application role using [init-db.sh](../scripts/init-db.sh). The archive restores objects under that role without old ownership or grants.
+- This is one database. Cluster roles, role passwords, PostgreSQL configuration, environment files, authentication keys, nginx sites and certificates are separate. Keep the settings, key recovery instructions and verified release identifiers in appropriate protected storage. Recovery creates the application role using [init-db.sh](../scripts/init-db.sh). The archive restores objects under that role without old ownership or grants.
 - A checksum detects damage but cannot authenticate the sender. Use trusted archives and independently protected copies. A restore can execute SQL from the archive. Review [PostgreSQL dump](https://www.postgresql.org/docs/19/app-pgdump.html) and [restore](https://www.postgresql.org/docs/19/app-pgrestore.html) guidance before handling unfamiliar files. Never edit a manifest to make an archive pass.
 
 ## 2. Take a manual backup
@@ -80,7 +80,7 @@ Look for **Verification only. No data changed.** The folder must keep its origin
 **Switch machines now. Never run this part on the source VM.** Use a fresh isolated Ubuntu machine with no production or staging traffic. Do not update DNS or configure an Actions SSH key for it. Keep the original server and all its volumes intact. If a separate host is unavailable, use [the disposable local rehearsal](03-operations.md#test-locally-without-a-server) to practice with synthetic data only.
 
 1. Follow the Docker and `ziapp` account portions of [step 6](02-ci-cd-setup-step-by-step.md#6-prepare-ubuntu-dns-and-docker). Prepare the reviewed deployment checkout at `/home/ziapp/zi-staging/deploy` and a mode-600 sibling `staging.env` as in steps 7–8. Use a trusted copy of the reviewed files. The recovery VM needs no deployment receiver, app packages or SSH access from GitHub.
-2. Set `STAGING_DOMAIN` to the original staging hostname for the manifest check. This is an identity check only. Keep DNS unchanged. Generate two new distinct local database passwords following step 8. Accounts come from the restored backup. Use the same PostgreSQL major version as the source.
+2. Set `SITE_DOMAIN` to the original staging hostname for the manifest check. This is an identity check only. Keep DNS unchanged. Generate two new distinct local database passwords following step 8. Accounts come from the restored backup. Use the same PostgreSQL major version as the source.
 3. Sign in as `ziapp` on this **recovery machine**. Confirm the machine name and Docker context. The following two Docker lists must both be empty. If either contains an entry, stop and investigate. Do not reuse an existing volume.
 
 ```bash
@@ -96,7 +96,7 @@ docker --context default volume ls --filter name=ziapp-staging
 cd "$HOME/zi-staging/deploy"
 dbcompose() {
   API_IMAGE=unused-api:local WEB_IMAGE=unused-web:local docker --context default compose \
-    -p ziapp-staging --env-file ../staging.env -f compose.staging.yml "$@"
+    -p ziapp-staging --env-file ../staging.env -f compose.yml "$@"
 }
 dbcompose up -d --wait --wait-timeout 100 db
 dbcompose ps --services --status running

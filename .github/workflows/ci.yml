@@ -17,14 +17,15 @@ jobs:
       - name: Check tracked files for private exports and keys
         run: python3 -B scripts/check_public_files.py
 
-      - name: Validate staging without secrets
+      - name: Validate both environments without secrets
         env:
-          STAGING_DOMAIN: localhost
           DB_ADMIN_PASSWORD: validation-only
           DB_APP_PASSWORD: validation-only
           API_IMAGE: zi-staging-check-api:local
           WEB_IMAGE: zi-staging-check-web:local
         run: |
-          docker compose --env-file staging.env.example -f compose.staging.yml config --quiet
+          for environment in staging production; do
+            docker compose --env-file "$environment.env.example" -f compose.yml config --quiet
+          done
           for file in scripts/*.sh; do bash -n "$file"; done
           PYTHONPATH=scripts python3 -B -m unittest discover -s tests -v
