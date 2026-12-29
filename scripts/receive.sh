@@ -17,4 +17,4 @@ test "$(git rev-parse FETCH_HEAD)" = "$sha" || { echo 'Stale deploy revision'; e
 # Keep secrets outside this checkout and make tracked files readable there.
 (umask 022 && git merge --ff-only FETCH_HEAD)
 test "$(git rev-parse HEAD)" = "$sha"
-printf '%s\n' "$release" | python3 -B scripts/deploy.py
+printf '%s\n' "$release" | python3 -B scripts/deploy.py staging

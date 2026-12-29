@@ -1,5 +1,13 @@
 # ZiApp deployment agent guide
 
+## Handoff for the shared VM, 2026-12-29
+
+- Staging and production share one VM behind the host's nginx, which also serves unrelated sites. ZiApp publishes only loopback ports. Never stop nginx, take ports 80 or 443, or reload without `nginx -t`. Keep real server configuration out of this repository.
+- One `compose.yml` serves both. `scripts/settings.py` loads `staging.env` or `production.env` and derives project and database names. nginx reaches Caddy through the network gateway `.1`, Caddy trusts only that address (`TRUSTED_PROXY`) and the API trusts only Caddy at `.10`. Keep all three aligned.
+- Production is manual. `promote.sh`, installed at `~/zi-production/promote.sh`, deploys the release in staging's `current.json`. Do not give GitHub access to production.
+- Merge the companion web change before the first deployment. Older web images ignore `TRUSTED_PROXY` and sign-in fails behind nginx.
+- Not yet run on the VM.
+
 ## Public repository handoff, 2026-12-20
 
 - Keep VM configuration, backups and logs out of public artifacts. Recheck both app release records against the current main commits before staging. No changes to the receiver, server or deployment switches.
@@ -21,7 +29,7 @@
 - Start work on a separate branch from up-to-date `main`. Use `<type>/pvr-YYYYMMDD-<short-description>` with the local creation date, for example `feat/pvr-20261212-staging-ci-cd`. Preserve unrelated work. Commit, push, open a PR, change remote settings or deploy only when requested. Review, verify and commit each repo independently.
 - Use LF, `.editorconfig` and `.gitattributes`. Update this guide, the relevant tutorials and Unreleased notes in every affected repository. Keep installation tutorials independent of project status. Put transitions in separate migration notes and track pending work here. Keep instructions beginner-friendly, specify the machine and directory, give expected output and explain how to stop safely.
 - Preserve API HTTP 5050, HTTPS 5051, Vite 5173 and developer PostgreSQL 5432. Preserve same-origin web routing, cookie authentication, CSRF checks, proxy trust, Data Protection keys and private database networking. EF migrations and UUIDv7 entity generation belong in the API. Never reset personal databases or volumes to resolve a routine issue.
-- Keep credentials, settings, dumps, private keys, financial data and sample sheets outside Git and logs. Never run the Ubuntu operator scripts on a personal DB. Use disposable stacks for tests. No production workflow exists.
+- Keep credentials, settings, dumps, private keys, financial data and sample sheets outside Git and logs. Never run the Ubuntu operator scripts on a personal DB. Use disposable stacks for tests. No GitHub workflow deploys production.
 - After a code change run the [local validation and tests](docs/03-operations.md#test-locally-without-a-server), check shell syntax and workflow files, and run `git diff --check`. Run `python -B scripts/rehearse.py` after building the local images for stack, migration or backup changes. Review the complete untracked file list as well. Do not claim hosted success based on local tests.
 
 ## Release and recovery contract
@@ -37,9 +45,9 @@
 
 - [x] All four public repositories use protected main branches. Only web, API and deploy have main-only staging environments.
 - [ ] Confirm current release artifacts, package tags and expiration before commissioning.
-- [ ] Commission the Ubuntu VM using steps 6–16 of the CI/CD tutorial. Validate SSH, TLS, authentication, `create-user.sh`, persistence, backups, monitoring and each merge path with synthetic data. Complete the [full account-to-report journey](https://github.com/povverster/zi-app-web/blob/main/docs/release-checks.md) through the public staging proxy.
+- [ ] Commission the Ubuntu VM using steps 6–17 of the CI/CD tutorial. Validate SSH, TLS, authentication, `create-user.sh`, persistence, backups, monitoring and each merge path with synthetic data. Complete the [full account-to-report journey](https://github.com/povverster/zi-app-web/blob/main/docs/release-checks.md) through the public staging proxy.
 - [ ] Agree backup frequency, retention and recovery objectives. Arrange encrypted off-host copies. Rehearse recovery from one on a separate isolated VM, including report totals, roles, keys and the intended cutover procedure. Monitor disk space, health, certificates, backup age and failed jobs.
-- [ ] Production needs separate authorization, secrets, monitoring, release gates, recovery evidence and acceptance. Keep market data provider selection, tax validation and account isolation in the application handoffs. See [schema and upgrade notes](https://github.com/povverster/zi-app-db/blob/main/docs/02-schema-and-app.md) for feature-specific data responsibilities.
+- [ ] Add production using step 17 after staging passes. Before real data, verify nightly backups, an off-VM copy and a restore from it. Keep market data provider selection, tax validation and account isolation in the application handoffs. See [schema and upgrade notes](https://github.com/povverster/zi-app-db/blob/main/docs/02-schema-and-app.md) for feature-specific data responsibilities.
 
 ## Changelog maintenance
 

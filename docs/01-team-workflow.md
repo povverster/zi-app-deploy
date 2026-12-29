@@ -27,7 +27,7 @@ Short-lived branch → pull request → green checks → review → merge into m
 | CI | GitHub Actions runs tests and builds the project. Each check turns green or shows a failure. |
 | Image | A runnable package. GitHub Container Registry (GHCR) stores it. A digest identifies its exact contents. |
 | CD / staging | Automatic delivery to a separate test website for the team, using made-up data. Staging is an environment. There is no `staging` Git branch. |
-| Production | The live site for real users. This setup has no production deployment. |
+| Production | The live site with real data. It changes only when the operator [promotes a release](02-ci-cd-setup-step-by-step.md#17-add-production) that staging verified. |
 
 Merges in web, API and deployment can update the test site when automatic staging is enabled. A local database merge runs its own checks. Normal development needs neither an SSH key nor a server password.
 

@@ -8,6 +8,7 @@ from unittest.mock import patch
 import backup
 import deploy
 import release
+from settings import Site
 
 SHA = "a" * 40
 REPO = release.repository("api")
@@ -72,21 +73,21 @@ class VmChecks(unittest.TestCase):
         self.root = Path(tmp.name)
         self.current = self.root / "current.json"
         self.current.write_text(json.dumps(PAYLOAD))
-        for name in ("hostname", "check_site", "backup", "subprocess.run"):
+        for name in ("load", "check_site", "backup", "subprocess.run"):
             mock = patch("deploy." + name)
             self.addCleanup(mock.stop)
             setattr(self, name.split(".")[-1], mock.start())
 
     def test_web_change_skips_migration(self):
         candidate = dict(PAYLOAD, web=PAYLOAD["web"].replace("b"*64, "a"*64))
-        deploy.deploy(candidate, self.root)
+        deploy.deploy(candidate, "staging", self.root)
         self.backup.assert_not_called()
         self.assertFalse(any("--migrate" in call.args[0] for call in self.run.call_args_list))
         self.assertEqual(json.loads(self.current.read_text()), candidate)
         self.assertEqual(json.loads((self.root / "previous.json").read_text()), PAYLOAD)
 
     def test_api_change_reads_server_details_and_archives_before_migration(self):
-        self.hostname.return_value = "stage.ziapp.test"
+        self.load.return_value = Site("staging", "stage.ziapp.test")
         self.backup.side_effect = backup.backup
 
         def run(cmd, **options):
@@ -100,7 +101,7 @@ class VmChecks(unittest.TestCase):
 
         self.run.side_effect = run
         candidate = dict(PAYLOAD, api=PAYLOAD["api"].replace("b"*64, "a"*64))
-        deploy.deploy(candidate, self.root)
+        deploy.deploy(candidate, "staging", self.root)
         events = [event for call in self.run.call_args_list for event in call.args[0]
                   if event in ("stop", "pg_dump", "pg_restore", "--migrate")]
         self.assertEqual(events, ["stop", "pg_dump", "pg_restore", "--migrate"])
@@ -111,7 +112,7 @@ class VmChecks(unittest.TestCase):
     def test_backup_failure_prevents_migration(self):
         self.backup.side_effect = OSError("failed")
         with self.assertRaises(OSError):
-            deploy.deploy(dict(PAYLOAD, api="new"), self.root)
+            deploy.deploy(dict(PAYLOAD, api="new"), "staging", self.root)
         self.assertFalse(any("--migrate" in call.args[0] for call in self.run.call_args_list))
         self.assertEqual(json.loads(self.current.read_text()), PAYLOAD)
 
@@ -121,7 +122,7 @@ class VmChecks(unittest.TestCase):
                 raise subprocess.CalledProcessError(1, cmd)
         self.run.side_effect = run
         with self.assertRaises(subprocess.CalledProcessError):
-            deploy.deploy(dict(PAYLOAD, api="new"), self.root)
+            deploy.deploy(dict(PAYLOAD, api="new"), "staging", self.root)
         self.backup.assert_called_once()
         self.check_site.assert_not_called()
         self.assertEqual(json.loads(self.current.read_text()), PAYLOAD)
@@ -129,6 +130,6 @@ class VmChecks(unittest.TestCase):
     def test_failed_health_check_is_not_promoted(self):
         self.check_site.side_effect = RuntimeError("unhealthy")
         with self.assertRaises(RuntimeError):
-            deploy.deploy(dict(PAYLOAD, api="new"), self.root)
+            deploy.deploy(dict(PAYLOAD, api="new"), "staging", self.root)
         self.assertEqual(json.loads(self.current.read_text()), PAYLOAD)
         self.assertTrue((self.root / "candidate.json").exists())

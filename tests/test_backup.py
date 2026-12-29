@@ -7,6 +7,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 from backup import backup, restore, DUMP, MANIFEST
+from settings import Site
 
 
 class Archives(unittest.TestCase):
@@ -14,7 +15,7 @@ class Archives(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.directory = Path(tmp.name)
-        self.domain = "stage.test"
+        self.site = Site("staging", "stage.test")
         self.running = b"db\n"
         self.empty = True
         self.read_error = False
@@ -39,13 +40,13 @@ class Archives(unittest.TestCase):
             self.fail(str(args))
 
     def save(self, **kwargs):
-        return backup(self.compose, self.directory, self.domain, **kwargs)
+        return backup(self.compose, self.directory, self.site, **kwargs)
 
     def test_verify_then_atomic_restore_under_app_role(self):
         folder = self.save()
-        restore(self.compose, folder, self.domain)
+        restore(self.compose, folder, self.site)
         self.assertFalse(self.writes)
-        restore(self.compose, folder, self.domain, confirm=True)
+        restore(self.compose, folder, self.site, confirm=True)
         (args, data), = self.writes
         self.assertIn("--single-transaction", args)
         self.assertIn("--exit-on-error", args)
@@ -62,7 +63,7 @@ class Archives(unittest.TestCase):
                          ("id", "other"), ("bytes", -1)):
             with self.subTest(key=key), self.assertRaises(ValueError):
                 manifest.write_text(json.dumps({**original, key: bad}))
-                restore(self.compose, folder, self.domain, confirm=True)
+                restore(self.compose, folder, self.site, confirm=True)
         self.assertFalse(self.writes)
 
     def test_changed_archive_never_reaches_postgres(self):
@@ -70,7 +71,7 @@ class Archives(unittest.TestCase):
         (folder / DUMP).write_bytes(b"PGDMP-changed")
         self.compose.reset_mock()
         with self.assertRaisesRegex(ValueError, "checksum"):
-            restore(self.compose, folder, self.domain, confirm=True)
+            restore(self.compose, folder, self.site, confirm=True)
         self.assertFalse(any("pg_restore" in call.args for call in self.compose.call_args_list))
 
     def test_apps_and_existing_objects_block_restore(self):
@@ -78,11 +79,11 @@ class Archives(unittest.TestCase):
         for state in (b"db\napi\n", b"web\ndb\n", b""):
             self.running = state
             with self.assertRaisesRegex(ValueError, "isolated"):
-                restore(self.compose, folder, self.domain, confirm=True)
+                restore(self.compose, folder, self.site, confirm=True)
         self.running = b"db\n"
         self.empty = False
         with self.assertRaisesRegex(ValueError, "empty"):
-            restore(self.compose, folder, self.domain, confirm=True)
+            restore(self.compose, folder, self.site, confirm=True)
         self.assertFalse(self.writes)
 
     def test_incomplete_dump_is_not_published_or_pruned(self):
@@ -94,7 +95,7 @@ class Archives(unittest.TestCase):
             self.assertTrue(folder.is_dir())
         partial, = self.directory.glob("*.partial")
         with self.assertRaises(ValueError):
-            restore(self.compose, partial, self.domain, confirm=True)
+            restore(self.compose, partial, self.site, confirm=True)
 
     def test_retention_only_removes_matching_verified_manual_backups(self):
         before = self.save(purpose="pre-migration")

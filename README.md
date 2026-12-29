@@ -11,18 +11,19 @@ flowchart LR
   Registry --> Gate[Verify both releases]
   Deploy[Deployment PR] -->|Merged and tested| Gate
   Gate -->|Staging enabled| VM[Ubuntu staging]
-  VM --> Backup[Private database backups]
+  VM -->|Operator promotes| Prod[Ubuntu production]
+  Prod --> Backup[Private database backups]
 ```
 
 **Public repository.** Use synthetic data for examples, tests and screenshots. See [how to keep your data private](docs/08-public-repositories.md) before pushing changes.
 
-This repository assembles the API, web app and a private PostgreSQL database on the team's Ubuntu staging VM. It also owns the operating instructions, deployment checks, backups and recovery exercises. Automatic staging is opt-in. There is no production deployment.
+This repository assembles the API, web app and a private PostgreSQL database on one Ubuntu VM, as separate staging and production copies behind nginx. It also owns the operating instructions, deployment checks, backups and recovery exercises. Automatic staging is opt-in. Production changes only when an operator runs a command on the VM.
 
 ## Start with your task
 
 | I want to… | Follow this guide |
 | --- | --- |
-| Set up GitHub Actions, Ubuntu, automatic deployment and recovery | [CI/CD step by step](docs/02-ci-cd-setup-step-by-step.md) — complete installation in 16 steps |
+| Set up GitHub Actions, Ubuntu, automatic deployment and recovery | [CI/CD step by step](docs/02-ci-cd-setup-step-by-step.md) — complete installation in 17 steps |
 | Fix a screen, create a branch or open my first PR | [Everyday team workflow](docs/01-team-workflow.md) |
 | Start PostgreSQL on my computer and apply migrations | [Local database tutorial](https://github.com/povverster/zi-app-db#start-local-postgresql) |
 | Move an existing version 18 data volume to 19 | [PostgreSQL upgrade](https://github.com/povverster/zi-app-db/blob/main/docs/04-postgresql-upgrade.md) |
@@ -55,9 +56,11 @@ Branch → pull request → required checks and review → merge into main
     Verify the three merged commits and both image digests
                              ↓
     Ubuntu → pull → back up and migrate on API change → start → HTTPS checks
+                             ↓
+    Operator runs promote.sh → the same release goes to production
 ```
 
-Staging uses [its own Compose stack](compose.staging.yml). It pulls the two built application images. It never connects to a coworker's database or needs the DB repository on the server. Only web publishes HTTP and HTTPS ports. The API and PostgreSQL communicate on the private Compose network. Deployment requires verified merged commits and a successful build on each release repository. The [workflow](.github/workflows/staging.yml) accepts no arbitrary image name or remote command.
+Staging and production use the same [Compose file](compose.yml) with separate settings, networks and volumes. It pulls the two built application images. It never connects to a coworker's database or needs the DB repository on the server. Only web publishes a port, on the VM's loopback address. nginx on the host handles public HTTPS using the [site examples](nginx). The API and PostgreSQL communicate on the private Compose network. Deployment requires verified merged commits and a successful build on each release repository. The [workflow](.github/workflows/staging.yml) accepts no arbitrary image name or remote command.
 
 ## Test without a server
 
@@ -69,6 +72,6 @@ docker build -t zi-staging-check-web:local ../zi-app-web
 python -B scripts/rehearse.py
 ```
 
-The exercise uses test credentials, dedicated volumes and random local ports. It checks HTTPS, login, backup recovery into a second stack, refusal to overwrite populated data and session continuity after API replacement. It cannot verify public DNS, hosted permissions, the VM or a production release.
+The exercise uses test credentials, dedicated volumes and random local ports. It starts both environments side by side and checks login, account separation, backup recovery into a second stack, refusal to overwrite populated data and session continuity after API replacement. It cannot verify nginx, certificates, public DNS, hosted permissions or the VM.
 
 Read [the handoff](AGENTS.md) for current development status and [the changelog](CHANGELOG.md) for changes that affect existing installations.

@@ -1,17 +1,18 @@
-name: ziapp-staging
+# One file for both environments. Settings come from staging.env or production.env.
+name: ziapp-${ZIAPP_ENVIRONMENT:?Missing environment name}
 services:
   db:
     image: postgres:19.0-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_DB: ziapp_staging
+      POSTGRES_DB: ziapp_${ZIAPP_ENVIRONMENT}
       POSTGRES_PASSWORD: ${DB_ADMIN_PASSWORD:?Missing database administrator password}
       APP_PASSWORD: ${DB_APP_PASSWORD:?Missing application database password}
     volumes:
       - pgdata:/var/lib/postgresql
       - ./scripts/init-db.sh:/docker-entrypoint-initdb.d/10-app.sh:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d ziapp_staging"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d ziapp_${ZIAPP_ENVIRONMENT}"]
       interval: 4s
       timeout: 4s
       retries: 20
@@ -21,10 +22,10 @@ services:
     image: ${API_IMAGE:?Missing verified API image}
     restart: unless-stopped
     environment:
-      ASPNETCORE_ENVIRONMENT: Staging
+      ASPNETCORE_ENVIRONMENT: ${ZIAPP_ENVIRONMENT}
       DataProtection__KeyDirectory: /keys
-      ReverseProxy__Address: "${EDGE_PREFIX:-172.29.231}.10"
-      ConnectionStrings__Database: "Host=db;Database=ziapp_staging;Username=ziapp;Password=${DB_APP_PASSWORD:?}"
+      ReverseProxy__Address: "${EDGE_PREFIX:?Missing network prefix}.10"
+      ConnectionStrings__Database: "Host=db;Database=ziapp_${ZIAPP_ENVIRONMENT};Username=ziapp;Password=${DB_APP_PASSWORD:?}"
     depends_on:
       db:
         condition: service_healthy
@@ -37,16 +38,14 @@ services:
     restart: unless-stopped
     depends_on: [api]
     environment:
-      SITE_ADDRESS: ${STAGING_DOMAIN:?Missing hostname}
+      # nginx on the host reaches this container through the network gateway.
+      TRUSTED_PROXY: "${EDGE_PREFIX}.1"
     ports:
-      - "${HTTP_LISTEN:-80}:80"
-      - "${HTTPS_LISTEN:-443}:443"
-    volumes:
-      - certificates:/data
-      - caddy_config:/config
+      # Loopback only. nginx on the host handles public HTTP and HTTPS.
+      - "127.0.0.1:${WEB_PORT:?Missing web port}:8080"
     networks:
       edge:
-        ipv4_address: "${EDGE_PREFIX:-172.29.231}.10"
+        ipv4_address: "${EDGE_PREFIX}.10"
 
 networks:
   database:
@@ -54,9 +53,8 @@ networks:
   edge:
     ipam:
       config:
-        - subnet: "${EDGE_PREFIX:-172.29.231}.0/24"
+        - subnet: "${EDGE_PREFIX}.0/24"
+          gateway: "${EDGE_PREFIX}.1"
 volumes:
   pgdata:
   keys:
-  certificates:
-  caddy_config:
