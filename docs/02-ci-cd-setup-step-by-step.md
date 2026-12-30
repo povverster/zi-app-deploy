@@ -346,6 +346,7 @@ Continue only after `Successfully received certificate`.
 ```bash
 fill site-https.conf.example "ziapp-$environment-https.conf"
 sudo nginx -t && sudo systemctl reload nginx
+sleep 2   # nginx needs a moment to load the new certificate
 curl -sS -o /dev/null -w '%{http_code}\n' "https://$site/health"
 ```
 
@@ -597,6 +598,7 @@ After `Successfully received certificate`, create the HTTPS file:
 ```bash
 fill site-https.conf.example "ziapp-$environment-https.conf"
 sudo nginx -t && sudo systemctl reload nginx
+sleep 2   # nginx needs a moment to load the new certificate
 curl -sS -o /dev/null -w '%{http_code}\n' "https://$site/health"
 ```
 
