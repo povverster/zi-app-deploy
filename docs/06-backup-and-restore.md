@@ -1,6 +1,6 @@
 # Database backup and recovery
 
-Use this walkthrough as the Ubuntu operator after [server setup](02-ci-cd-setup-step-by-step.md). Practice first with made-up data. The commands use staging. For production use `~/zi-production`, `production.env`, the project `ziapp-production` and the argument `production`. For a developer computer see [the local tutorial](https://github.com/povverster/zi-app-db/blob/main/docs/01-backup-and-restore.md). For a software rollback see [pause and recovery](03-operations.md#pause-recover-and-roll-back).
+Use this walkthrough as the Ubuntu operator after [server setup](02-ci-cd-setup-step-by-step.md). Practice first with made-up data. The commands use staging. For production use `/opt/ziapp/production`, `production.env`, the project `ziapp-production` and the argument `production`. For a developer computer see [the local tutorial](https://github.com/povverster/zi-app-db/blob/main/docs/01-backup-and-restore.md). For a software rollback see [pause and recovery](03-operations.md#pause-recover-and-roll-back).
 
 | Goal | Where to run it | Effect |
 | --- | --- | --- |
@@ -26,7 +26,7 @@ On the **source staging VM**, sign in as the normal administrator and change to 
 
 ```bash
 sudo -iu ziapp
-cd "$HOME/zi-staging/deploy"
+cd /opt/ziapp/staging/deploy
 whoami
 git status --short --branch
 docker --context default ps --filter label=com.docker.compose.project=ziapp-staging \
@@ -41,7 +41,7 @@ Expect `ziapp`, the reviewed deployment checkout, a healthy `db` and settings mo
 bash scripts/backup.sh staging
 ```
 
-Expect `Verified manual backup:` followed by an absolute path under `/home/ziapp/zi-staging/backups`. Record that exact path and the related release. The job writes to a temporary `.partial` directory and renames it only after checking the complete dump. A failed job leaves no new verified backup. Keep older known-good copies.
+Expect `Verified manual backup:` followed by an absolute path under `/opt/ziapp/staging/backups`. Record that exact path and the related release. The job writes to a temporary `.partial` directory and renames it only after checking the complete dump. A failed job leaves no new verified backup. Keep older known-good copies.
 
 ### Optional destinations and retention
 
@@ -61,7 +61,7 @@ This keeps 14 verified manual snapshots in that destination, counted by folder, 
 
 ## 3. Verify and protect the copy
 
-Still in `~/zi-staging/deploy`, enter the exact folder printed in step 2. Paste an absolute path without quotation marks into the prompt. Do not choose a folder solely because it sorts last.
+Still in `/opt/ziapp/staging/deploy`, enter the exact folder printed in step 2. Paste an absolute path without quotation marks into the prompt. Do not choose a folder solely because it sorts last.
 
 ```bash
 read -rp "Full path of the verified backup folder: " archive
@@ -79,7 +79,7 @@ Look for **Verification only. No data changed.** The folder must keep its origin
 
 **Switch machines now. Never run this part on the source VM.** Use a fresh isolated Ubuntu machine with no production or staging traffic. Do not update DNS or configure an Actions SSH key for it. Keep the original server and all its volumes intact. If a separate host is unavailable, use [the disposable local rehearsal](03-operations.md#test-locally-without-a-server) to practice with synthetic data only.
 
-1. Follow the Docker and `ziapp` account portions of [step 6](02-ci-cd-setup-step-by-step.md#6-prepare-ubuntu-dns-and-docker). Prepare the reviewed deployment checkout at `/home/ziapp/zi-staging/deploy` and a mode-600 sibling `staging.env` as in steps 7–8. Use a trusted copy of the reviewed files. The recovery VM needs no deployment receiver, app packages or SSH access from GitHub.
+1. Follow the Docker and `ziapp` account portions of [step 6](02-ci-cd-setup-step-by-step.md#6-prepare-ubuntu-dns-and-docker). Prepare the reviewed deployment checkout at `/opt/ziapp/staging/deploy` and a mode-600 sibling `staging.env` as in steps 7–8. Use a trusted copy of the reviewed files. The recovery VM needs no deployment receiver, app packages or SSH access from GitHub.
 2. Set `SITE_DOMAIN` to the original staging hostname for the manifest check. This is an identity check only. Keep DNS unchanged. Generate two new distinct local database passwords following step 8. Accounts come from the restored backup. Use the same PostgreSQL major version as the source.
 3. Sign in as `ziapp` on this **recovery machine**. Confirm the machine name and Docker context. The following two Docker lists must both be empty. If either contains an entry, stop and investigate. Do not reuse an existing volume.
 
@@ -93,7 +93,7 @@ docker --context default volume ls --filter name=ziapp-staging
 4. In a fresh Bash session as `ziapp`, start **only the database**. The two temporary image values satisfy Compose's parsing requirements. They are never pulled. Do not run the API migrations on this target first.
 
 ```bash
-cd "$HOME/zi-staging/deploy"
+cd /opt/ziapp/staging/deploy
 dbcompose() {
   API_IMAGE=unused-api:local WEB_IMAGE=unused-web:local docker --context default compose \
     -p ziapp-staging --env-file ../staging.env -f compose.yml "$@"
@@ -141,7 +141,7 @@ For a drill, record how long recovery took, what was checked and any data gap. S
 | Message or symptom | Next step |
 | --- | --- |
 | Another operation is running | Wait for the deployment or backup. Check Actions and the operator log before retrying. |
-| Missing settings or permission error | Check `~/zi-staging/staging.env` and file mode `600`. Confirm `ziapp` can use Docker and the destination. |
+| Missing settings or permission error | Check `/opt/ziapp/staging/staging.env` and file mode `600`. Confirm `ziapp` can use Docker and the destination. |
 | Insufficient space or `.partial` folder | Keep older copies. Check free space and the original error. Take a new backup after fixing the issue. |
 | Wrong hostname, version or checksum | Recheck the trusted source and transfer. Use a matching isolated target. Obtain another copy if damaged. |
 | Database must be empty or only db may run | Stop. Confirm you switched machines. Start again on a completely fresh isolated target. |

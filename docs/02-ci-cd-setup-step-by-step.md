@@ -121,14 +121,17 @@ sudo docker compose version
 
 Check both Docker client and server versions and a Compose version. If any command failed, resolve it before continuing. Installing Docker does not change nginx or your other sites.
 
-Run `swapon --show`. If it prints nothing, the VM has no swap. Add 2 GB so a short memory peak does not stop a database:
+Add 2 GB of swap so a short memory peak does not stop a database. If the VM already has swap, this changes nothing:
 
 ```bash
-sudo fallocate -l 2G /swapfile
-sudo chmod 600 /swapfile
-sudo mkswap /swapfile
-sudo swapon /swapfile
-echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
+if [ -z "$(swapon --show)" ]; then
+  sudo fallocate -l 2G /swapfile
+  sudo chmod 600 /swapfile
+  sudo mkswap /swapfile
+  sudo swapon /swapfile
+  echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
+fi
+swapon --show
 ```
 
 Now create the service account. Create this user once. Skip creation if the staging administrator has already prepared it.
@@ -136,10 +139,11 @@ Now create the service account. Create this user once. Skip creation if the stag
 ```bash
 sudo adduser --disabled-password --gecos "" ziapp
 sudo usermod -aG docker ziapp
+sudo install -d -o ziapp -g ziapp -m 750 /opt/ziapp
 sudo -iu ziapp
 ```
 
-The last line opens a shell as the new deployment user. Its home should be `/home/ziapp`. The [Docker group grants root-level access](https://docs.docker.com/engine/install/linux-postinstall/). Both environments run under this user, so anyone who controls it controls production too. Do not share this login. Use different passwords for staging and production.
+The last line opens a shell as the new deployment user. ZiApp lives in `/opt/ziapp`, with one folder for staging and one for production. The home folder `/home/ziapp` holds only personal files such as SSH keys. The [Docker group grants root-level access](https://docs.docker.com/engine/install/linux-postinstall/). Both environments run under this user, so anyone who controls it controls production too. Do not share this login. Use different passwords for staging and production.
 
 **Check** — run `whoami` and `docker info >/dev/null` in the new session. Expect `ziapp` and no Docker error. From a separate computer use `Resolve-DnsName stage.your-domain.tld` in PowerShell. Check the returned address against the VM. Verify the website in step 12.
 
@@ -181,7 +185,7 @@ The VM needs a copy of `zi-app-deploy`. It does not need the source code of the 
 **Where:** VM, as `ziapp`.
 
 ```bash
-install -d -m 700 ~/.ssh ~/zi-staging
+install -d -m 700 ~/.ssh /opt/ziapp/staging
 test -f ~/.ssh/id_ed25519 || ssh-keygen -t ed25519 -N '' -f ~/.ssh/id_ed25519 -C "zi-staging-read-deploy"
 cat ~/.ssh/id_ed25519.pub
 ```
@@ -198,14 +202,14 @@ cat ~/.ssh/id_ed25519.pub
 
 ### 7.3 Copy the deployment files
 
-**Where:** VM, as `ziapp`. Do this once. Running it again would overwrite your settings.
+**Where:** VM, as `ziapp`. Existing settings are kept.
 
 ```bash
-cd ~/zi-staging
+cd /opt/ziapp/staging
 umask 022
 git clone --branch main --single-branch git@github.com:povverster/zi-app-deploy.git deploy
 install -m 700 deploy/scripts/receive.sh receive.sh
-install -m 600 deploy/staging.env.example staging.env
+test -f staging.env || install -m 600 deploy/staging.env.example staging.env
 ls -l
 ```
 
@@ -239,7 +243,7 @@ docker login ghcr.io -u YOUR_GITHUB_NAME
 1. Create the two database passwords. This writes them to the file without showing them and keeps values that are already set.
 
 ```bash
-python3 - ~/zi-staging/staging.env <<'PY'
+python3 - /opt/ziapp/staging/staging.env <<'PY'
 import secrets, sys
 from pathlib import Path
 path = Path(sys.argv[1])
@@ -255,7 +259,7 @@ PY
 2. Set the address.
 
 ```bash
-nano ~/zi-staging/staging.env
+nano /opt/ziapp/staging/staging.env
 ```
 
 Change only `SITE_DOMAIN`. Write your staging hostname without `https://` and `www.`. Save with **Ctrl+O, Enter, Ctrl+X**. Copy the two passwords to your password manager. Do not change them after the first deployment: the database keeps the first ones.
@@ -263,7 +267,7 @@ Change only `SITE_DOMAIN`. Write your staging hostname without `https://` and `w
 3. Check the file.
 
 ```bash
-cd ~/zi-staging/deploy
+cd /opt/ziapp/staging/deploy
 stat -c '%a %n' ../staging.env
 API_IMAGE=unused-api:local WEB_IMAGE=unused-web:local docker compose \
   --env-file ../staging.env -f compose.yml config --quiet && echo "Settings are complete"
@@ -277,31 +281,33 @@ If `WEB_PORT` or `EDGE_PREFIX` is already used on this VM, choose a free value n
 
 nginx runs directly on Ubuntu, owns ports 80 and 443 and handles certificates. ZiApp listens only inside the VM. Run this part as your **VM administrator**, not as `ziapp`. Type `exit` to leave the `ziapp` shell.
 
-1. Check what is installed. If nginx already serves other sites, keep it and skip its installation.
+1. Install nginx and certbot **only if they are missing**. This block keeps what you have, including a certbot installed with snap.
 
 ```bash
-command -v nginx certbot
-sudo apt install -y nginx certbot   # only for the ones that are missing
+command -v nginx || sudo apt install -y nginx
+command -v certbot || sudo apt install -y certbot
 sudo nginx -t
 ```
 
-**Stop if `nginx -t` reports an error.** Fix the existing configuration first.
+**Expected:** the two paths and `test is successful`. **Stop if `nginx -t` reports an error.** Fix the existing configuration first.
 
-2. Check that nginx refuses unknown HTTPS names. Without a default HTTPS server, the first site in the folder answers for every name that points to this VM.
+2. Make nginx refuse unknown HTTPS names. Without this, one of your sites answers for every name that points to the VM. If a default HTTPS server already exists, this changes nothing.
 
 ```bash
-sudo nginx -T 2>/dev/null | grep -E 'listen .*443.*default_server'
-```
-
-If it prints nothing, enable the default HTTPS file you already have, or create `/etc/nginx/sites-available/default-https.conf` with this content and link it into `sites-enabled`:
-
-```nginx
+if sudo nginx -T 2>/dev/null | grep -qE '^[^#]*listen .*443.*default_server'; then
+  echo "Already there"
+else
+  sudo tee /etc/nginx/sites-available/default-https.conf >/dev/null <<'EOF'
 server {
 	listen 443 ssl default_server;
 	listen [::]:443 ssl default_server;
 	server_name _;
 	ssl_reject_handshake on;
 }
+EOF
+  sudo ln -sfn /etc/nginx/sites-available/default-https.conf /etc/nginx/sites-enabled/default-https.conf
+  sudo nginx -t && sudo systemctl reload nginx
+fi
 ```
 
 3. Fill in the four values and create the port 80 file. Keep this terminal open for the next steps.
@@ -310,12 +316,12 @@ server {
 environment=staging
 site=stage.your-domain.tld
 port=8081
-examples=/home/ziapp/zi-staging/deploy/nginx
+examples=/opt/ziapp/staging/deploy/nginx
 
 fill() {
   sudo sed -e "s/__ENVIRONMENT__/$environment/g" -e "s/__SITE_DOMAIN__/$site/g" \
     -e "s/__WEB_PORT__/$port/g" "$examples/$1" | sudo tee "/etc/nginx/sites-available/$2" >/dev/null
-  sudo ln -s "/etc/nginx/sites-available/$2" "/etc/nginx/sites-enabled/$2"
+  sudo ln -sfn "/etc/nginx/sites-available/$2" "/etc/nginx/sites-enabled/$2"
 }
 
 fill site-http.conf.example "ziapp-$environment-http.conf"
@@ -360,7 +366,7 @@ GitHub logs in to the VM as `ziapp` to start a deployment. It gets its own key, 
 
 ```bash
 ssh-keygen -t ed25519 -N '' -C "zi-actions-to-staging" -f ~/zi-staging-actions
-printf '\nrestrict,command="/home/ziapp/zi-staging/receive.sh" %s\n' "$(cat ~/zi-staging-actions.pub)" >> ~/.ssh/authorized_keys
+printf '\nrestrict,command="/opt/ziapp/staging/receive.sh" %s\n' "$(cat ~/zi-staging-actions.pub)" >> ~/.ssh/authorized_keys
 chmod 600 ~/.ssh/authorized_keys
 tail -n 1 ~/.ssh/authorized_keys
 ```
@@ -464,7 +470,7 @@ From **PowerShell on your computer** run these two checks.
 
 Expect `Healthy` and `200`. Open the website in a browser and verify the certificate.
 
-1. In the **VM shell as ziapp**, run `cd "$HOME/zi-staging/deploy"`, then create the first administrator with your own email and name: `bash scripts/create-user.sh staging you@example.com "Your Name" --admin`. Choose a password from your password manager. See [Create a user](03-operations.md#create-a-user) for the messages.
+1. In the **VM shell as ziapp**, run `cd /opt/ziapp/staging/deploy`, then create the first administrator with your own email and name: `bash scripts/create-user.sh staging you@example.com "Your Name" --admin`. Choose a password from your password manager. See [Create a user](03-operations.md#create-a-user) for the messages.
 2. Sign in on the website with that account. Confirm **Create account** is in the menu and **Portfolios** is not. Administrator accounts have no portfolios.
 3. Use **Create account** to give a tester their own login with the **User** role. In a private browser window sign in as that user. Confirm the portfolio page opens after a refresh. Verify the tester cannot create users or see another user's portfolios.
 4. Use the [account-to-report checks](https://github.com/povverster/zi-app-web/blob/main/docs/release-checks.md) as a manual test with fictional data. Never direct a disposable automated harness at the shared site.
@@ -474,7 +480,7 @@ Expect `Healthy` and `200`. Open the website in a browser and verify the certifi
 On the **VM as ziapp** run the following from the deployment checkout.
 
 ```bash
-cd "$HOME/zi-staging/deploy"
+cd /opt/ziapp/staging/deploy
 bash scripts/backup.sh staging
 read -rp "Paste the complete backup directory path: " archive
 bash scripts/restore.sh staging "$archive"
@@ -499,7 +505,7 @@ Keep the deploy switch on. Resume merges. Test one repository at a time with sma
 | Deployment guide improvement | Deployment CI → Deploy staging | Check the deploy commit in `current.json`. With identical app digests no migration should run |
 | Local DB guide improvement | Local database CI → validate | No staging run is requested |
 
-In each staging run, compare the verified commit IDs and the contents of `~/zi-staging/current.json` on the VM. Check `/health` and sign-in again. If another merge arrived during a run, inspect the latest run for the new commit before retrying.
+In each staging run, compare the verified commit IDs and the contents of `/opt/ziapp/staging/current.json` on the VM. Check `/health` and sign-in again. If another merge arrived during a run, inspect the latest run for the new commit before retrying.
 
 ## 15. Rehearse a rollback
 
@@ -527,15 +533,15 @@ Finish steps 11–13 first, so that staging works.
 As **ziapp on the VM**:
 
 ```bash
-install -d -m 700 "$HOME/zi-production"
-cd "$HOME/zi-production"
+install -d -m 700 /opt/ziapp/production
+cd /opt/ziapp/production
 umask 022
 git clone --branch main --single-branch git@github.com:povverster/zi-app-deploy.git deploy
-install -m 700 deploy/scripts/promote.sh "$HOME/zi-production/promote.sh"
-install -m 600 deploy/production.env.example "$HOME/zi-production/production.env"
+install -m 700 deploy/scripts/promote.sh /opt/ziapp/production/promote.sh
+test -f production.env || install -m 600 deploy/production.env.example production.env
 ```
 
-Now create the settings as in [step 8](#create-the-settings), but replace `zi-staging` with `zi-production` and `staging.env` with `production.env` in the commands, and enter your production hostname. The passwords are new ones. Never copy them from staging.
+Now create the settings as in [step 8](#create-the-settings), but replace `staging` with `production` in the paths and file names of the commands, and enter your production hostname. The passwords are new ones. Never copy them from staging.
 
 Then repeat [Configure nginx and HTTPS](#configure-nginx-and-https) from point 3 as the **VM administrator** with these values:
 
@@ -543,7 +549,7 @@ Then repeat [Configure nginx and HTTPS](#configure-nginx-and-https) from point 3
 environment=production
 site=invest.your-domain.tld
 port=8082
-examples=/home/ziapp/zi-production/deploy/nginx
+examples=/opt/ziapp/production/deploy/nginx
 ```
 
 Expect `502` again at the end.
@@ -553,7 +559,7 @@ Expect `502` again at the end.
 As **ziapp on the VM**, every time you want to update production:
 
 ```bash
-bash "$HOME/zi-production/promote.sh"
+bash /opt/ziapp/production/promote.sh
 ```
 
 It shows the release from staging and the one in production, and asks you to type `production`. On an API change it stops the production API, saves a verified backup and updates the database before starting the new version. Expect `Verified https://…` at the end. If it fails, do not repeat it blindly. Follow [find the problem](03-operations.md#find-the-problem).
@@ -561,7 +567,7 @@ It shows the release from staging and the one in production, and asks you to typ
 Create the administrator and then a separate account for your own portfolios:
 
 ```bash
-cd "$HOME/zi-production/deploy"
+cd /opt/ziapp/production/deploy
 bash scripts/create-user.sh production admin@your-domain.tld "Your Name" --admin
 bash scripts/create-user.sh production you@your-domain.tld "Your Name"
 ```
@@ -571,7 +577,7 @@ bash scripts/create-user.sh production you@your-domain.tld "Your Name"
 1. Take a backup and check it.
 
 ```bash
-cd "$HOME/zi-production/deploy"
+cd /opt/ziapp/production/deploy
 bash scripts/backup.sh production
 read -rp "Paste the complete backup directory path: " archive
 bash scripts/restore.sh production "$archive"
@@ -580,15 +586,15 @@ bash scripts/restore.sh production "$archive"
 2. Run `crontab -e` as `ziapp` and add this line for a backup every night at 03:15. It keeps the latest 30 manual backups and **deletes older manual ones**.
 
 ```text
-15 3 * * * cd "$HOME/zi-production/deploy" && bash scripts/backup.sh production --keep 30 >> "$HOME/zi-production/backup.log" 2>&1
+15 3 * * * cd /opt/ziapp/production/deploy && bash scripts/backup.sh production --keep 30 >> /opt/ziapp/production/backup.log 2>&1
 ```
 
-The next day, check that `~/zi-production/backup.log` ends with `Verified manual backup`.
+The next day, check that `/opt/ziapp/production/backup.log` ends with `Verified manual backup`.
 
 3. Copy backups off the VM regularly. If the VM is lost, backups stored only on it are lost too. From **PowerShell on your computer**, into a private folder outside Git and shared drives:
 
 ```powershell
-scp -r adminuser@invest.your-domain.tld:/home/ziapp/zi-production/backups D:\private\ziapp-backups
+scp -r adminuser@invest.your-domain.tld:/opt/ziapp/production/backups D:\private\ziapp-backups
 ```
 
 The administrator login must be able to read that folder. If you [added your key to `ziapp`](#optional-sign-in-directly-as-ziapp), you can use `ziapp` instead of `adminuser`. The archives contain your real data and are not encrypted.

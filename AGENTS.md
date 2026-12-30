@@ -4,7 +4,7 @@
 
 - Staging and production share one VM behind the host's nginx, which also serves unrelated sites. ZiApp publishes only loopback ports. Never stop nginx, take ports 80 or 443, or reload without `nginx -t`. Keep real server configuration out of this repository.
 - One `compose.yml` serves both. `scripts/settings.py` loads `staging.env` or `production.env` and derives project and database names. nginx reaches Caddy through the network gateway `.1`, Caddy trusts only that address (`TRUSTED_PROXY`) and the API trusts only Caddy at `.10`. Keep all three aligned.
-- Production is manual. `promote.sh`, installed at `~/zi-production/promote.sh`, deploys the release in staging's `current.json`. Do not give GitHub access to production.
+- Production is manual. `promote.sh`, installed at `/opt/ziapp/production/promote.sh`, deploys the release in staging's `current.json`. Do not give GitHub access to production.
 - Merge the companion web change before the first deployment. Older web images ignore `TRUSTED_PROXY` and sign-in fails behind nginx.
 - Not yet run on the VM.
 
@@ -36,7 +36,7 @@
 
 1. Require green checks and a PR into `main`. App CI publishes an exact tested GHCR digest with a run-attempt artifact. Both apps use `DEPLOY_DISPATCH_TOKEN` only in their `staging` environments. Keep workflow name `Deployment CI` aligned with the listener in `staging.yml`.
 2. Verify the current `deploy`, `api` and `web` heads, PRs, successful push CI and both release records in `scripts/release.py`. Reject stale heads, mutable tags or alternate repos. The VM payload contains the deployment SHA in `deploy` and immutable app references. No DB input or arbitrary commands.
-3. The VM uses `~/zi-staging/deploy`. Keep `receive.sh` installed separately as a forced SSH command. Receiver updates require operator review and a separate install while idle. The receiver and `scripts/database.py` share `~/zi-staging/deploy.lock`. Keep private settings, candidate/current/previous releases and backups outside the checkout.
+3. The VM uses `/opt/ziapp/staging/deploy`. Keep `receive.sh` installed separately as a forced SSH command. Receiver updates require operator review and a separate install while idle. The receiver and `scripts/database.py` share `/opt/ziapp/staging/deploy.lock`. Keep private settings, candidate/current/previous releases and backups outside the checkout.
 4. On a new API digest, stop the API, take a readable backup, migrate with the exact API image, then verify HTTPS before promoting the release. On failure inspect actual containers. A failed backup can leave the API stopped. Never force a downgrade or assume `current.json` describes a failed rollout.
 5. Keep backup and recovery logic shared in `scripts/backup.py`. Check identity, major version, hash and archive readability. Verification is read-only by default. Restore only to a separate isolated empty target after explicit confirmation. Retention is opt-in for verified manual backups. Never prune pre-migration or unknown archives automatically.
 6. Create staging accounts with `scripts/create-user.sh`, which runs the API's `create-user` command in the running container. It needs an API image that includes the command. Never add account passwords to `staging.env` or command arguments.

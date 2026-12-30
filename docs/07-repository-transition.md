@@ -27,3 +27,34 @@ git push origin HEAD:main
 ```
 
 3. Confirm GitHub now lists `main`. Stay on your dated branch. Review `git status --short` and `git check-ignore .env`. Stage only the intended public files. Verify `git diff --cached`. No credentials, database contents or `.env` should appear. Commit the reviewed files and push the **work branch** using the [team instructions](01-team-workflow.md#3-edit-check-and-send-your-branch). Open a normal PR into the new `main`. After merge use `git fetch origin` and `git switch --track origin/main` if a local main branch does not exist.
+
+## Move the VM folder to /opt
+
+ZiApp used to live in `/home/ziapp/zi-staging`. It now lives in `/opt/ziapp/staging`. These steps are for a VM where **no deployment has run yet**. If containers are already running, pause deployments first and plan a short downtime.
+
+1. As the VM administrator, check that nothing runs. Expect an empty list.
+
+```bash
+sudo docker ps -a --filter label=com.docker.compose.project=ziapp-staging --format '{{.Names}}'
+```
+
+2. Move the folder with its settings. This keeps the owner and the passwords.
+
+```bash
+sudo install -d -o ziapp -g ziapp -m 750 /opt/ziapp
+sudo test ! -e /opt/ziapp/staging && sudo mv /home/ziapp/zi-staging /opt/ziapp/staging
+sudo ls -la /opt/ziapp/staging
+```
+
+Expect `deploy`, `receive.sh` and `staging.env`, owned by `ziapp`.
+
+3. As `ziapp`, get the new scripts and reinstall the receiver.
+
+```bash
+cd /opt/ziapp/staging
+git -C deploy pull --ff-only
+install -m 700 deploy/scripts/receive.sh receive.sh
+grep '^cd /opt' receive.sh
+```
+
+Expect `cd /opt/ziapp/staging`. If you already added the GitHub Actions key, change the path in `/home/ziapp/.ssh/authorized_keys` to `/opt/ziapp/staging/receive.sh`.
