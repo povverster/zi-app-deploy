@@ -75,7 +75,7 @@ If the plan or repository visibility makes a control unavailable, consult [GitHu
 1. Merge each approved PR with **Squash and merge** or **Create a merge commit**. Check the latest push run if the PR was merged already. For related changes, merge a compatible API before its screen. Never merge a red required check.
 2. On each merged PR open the merged commit. In **Actions**, find its CI run for **push** on **main**. Match the short commit ID. A green check from the earlier PR is separate. DB and deploy finish with `validate`. In each app check that `publish` is green too.
 3. In the app run's **Summary → Artifacts**, look for `staging-release-1` on the first attempt or the matching attempt number on a rerun. Download it and open `release.json` if needed. Confirm the repository, commit, run, attempt and `@sha256:…` image identifier match this run. The artifact records which package to deploy. Keep the package and artifact available.
-4. Open **povverster → Packages**. Check both `zi-app-api` and `zi-app-web`. Verify the tag `sha-<commit>-<run>-<attempt>` and desired private visibility. If an upload is denied, open the affected **Package settings → Manage Actions access** and check that its own publishing repository has **Write** access. Inspect the job's token permissions for `Packages: write`. A successful login or a few uploaded layers alone do not mean the image published. See [package access](https://docs.github.com/en/packages/learn-github-packages/configuring-a-packages-access-control-and-visibility).
+4. Open **povverster → Packages**. Check both `zi-app-api` and `zi-app-web`. Verify the tag `sha-<commit>-<run>-<attempt>` and whether the package is public or private. The VM can download public images without a token. If an upload is denied, open the affected **Package settings → Manage Actions access** and check that its own publishing repository has **Write** access. Inspect the job's token permissions for `Packages: write`. A successful login or a few uploaded layers alone do not mean the image published. See [package access](https://docs.github.com/en/packages/learn-github-packages/configuring-a-packages-access-control-and-visibility).
 5. A skipped staging job is expected while the switches are off. Do not press **Run workflow** as a test while disabled. The manual deployment explicitly refuses to proceed.
 
 ## 6. Prepare Ubuntu, DNS and Docker
@@ -197,19 +197,15 @@ install -m 600 deploy/staging.env.example "$HOME/zi-staging/staging.env"
 
 Run those `install` commands only on first setup. Recopying the example would overwrite your secrets. The receiver sits outside the checkout so it can verify the requested revision before updating the files. Review and reinstall it separately if that script changes.
 
-For private images, grant a dedicated GitHub account read access to both packages. Create a [personal access token (classic) for GHCR](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry) with just `read:packages`. Use the following prompts. Never put a token directly in a command or a ticket.
+### Download the images
 
-```bash
-read -rp "GitHub package reader username: " registry_user
-read -rsp "GHCR read token: " registry_token
-echo
-printf '%s' "$registry_token" | docker login ghcr.io -u "$registry_user" --password-stdin
-unset registry_token
-chmod 700 "$HOME/.docker"
-chmod 600 "$HOME/.docker/config.json"
-```
+**Public images need no token and no `docker login`.** Start with these steps. Only if a download is refused, continue with [private images](#only-for-private-images-create-a-token).
 
-Expect `Login Succeeded`. Protect this account and its Docker configuration. Use a credential helper where available. Track the token expiry. In **GitHub → profile → Settings → Developer settings → Personal access tokens → Tokens (classic)** choose the read scope above. Verify that both packages are accessible by copying each complete `image` value from the current release artifacts into the prompts below.
+1. On GitHub open **zi-app-api → Actions → API CI**. Select the newest green run on `main`.
+2. On its **Summary** page scroll down to **Artifacts** and download `staging-release-1`. The number is higher if the run was repeated.
+3. Unzip it and open `release.json`. Copy the `image` value without quotation marks. It looks like `ghcr.io/povverster/zi-app-api@sha256:…`.
+4. Do the same in **zi-app-web → Actions → Web CI**.
+5. On the **VM as ziapp**, run this block and paste each value when asked:
 
 ```bash
 read -rp "API image including @sha256 digest: " api_image
@@ -219,7 +215,30 @@ docker pull "$web_image"
 unset api_image web_image
 ```
 
-**Check** — both pulls succeed. `git -C "$HOME/zi-staging/deploy" status --short --branch` reports a clean `main`. If a pull fails, check the reader's package access and token expiry. Do not make private packages public to fix access.
+**Check** — both downloads finish with `Status: Downloaded newer image` or `Image is up to date`. `git -C "$HOME/zi-staging/deploy" status --short --branch` reports a clean `main`. Continue with step 8.
+
+### Only for private images: create a token
+
+Skip this section if both downloads worked. If GHCR answers `denied` or `unauthorized`, first check the pasted value for mistakes. Then open **povverster → Packages** and check whether the package is marked **Private**. Do not make a private package public just to fix access.
+
+1. Sign in to GitHub with an account that can read both packages. Open **profile picture → Settings → Developer settings → Personal access tokens → Tokens (classic)**. GHCR does not accept fine-grained tokens.
+2. Choose **Generate new token → Generate new token (classic)**. Enter a name such as `zi-staging-vm-packages`.
+3. Choose an expiry date, for example 90 days, and add a calendar reminder to replace the token before then.
+4. Select only `read:packages`. Leave every other box empty.
+5. Choose **Generate token** and copy it. GitHub shows it only once. Save it in your password manager.
+6. On the **VM as ziapp**, run this block. Enter the GitHub username, then paste the token. Nothing appears while you paste.
+
+```bash
+read -rp "GitHub username: " registry_user
+read -rsp "GitHub token: " registry_token
+echo
+printf '%s' "$registry_token" | docker login ghcr.io -u "$registry_user" --password-stdin
+unset registry_token
+chmod 700 "$HOME/.docker"
+chmod 600 "$HOME/.docker/config.json"
+```
+
+**Check** — expect `Login Succeeded`, then repeat the image downloads above. Docker stores the token on the VM in `~/.docker/config.json`. Never put it in a command, a ticket or a chat.
 
 ## 8. Configure the database
 
@@ -364,14 +383,14 @@ In **zi-app-deploy**, **zi-app-api** and **zi-app-web** only, go to **Settings �
 | deploy | `SSH_PRIVATE_KEY` | Private Actions key from step 9, including line breaks |
 | deploy | `SSH_KNOWN_HOSTS` | Verified host entry from step 9 |
 
-For fine-grained tokens open **GitHub profile → Settings → Developer settings → Personal access tokens → Fine-grained tokens**. Select the owner `povverster`, only the repositories in the table, the stated repository permissions and an expiry. Metadata read is automatic. Use a token owner with the corresponding access. Record who renews each token and when. GitHub supplies the built-in `GITHUB_TOKEN` for each repository's own work. The registry token from step 7 stays on the VM. No GitHub secret needs a database password.
+For fine-grained tokens open **GitHub profile → Settings → Developer settings → Personal access tokens → Fine-grained tokens**. Select the owner `povverster`, only the repositories in the table, the stated repository permissions and an expiry. Metadata read is automatic. Use a token owner with the corresponding access. Record who renews each token and when. GitHub supplies the built-in `GITHUB_TOKEN` for each repository's own work. If your images are private, the registry token from step 7 stays on the VM. No GitHub secret needs a database password.
 
 ### Enter and check each credential
 
 1. For each fine-grained token, choose **Generate new token**, a recognizable name and an expiry. Use **Only select repositories**. Add the exact permissions in the table. Review the selection before generating. Create two separate dispatch tokens so the API and web can be rotated independently. See [GitHub workflow dispatch permissions](https://docs.github.com/en/rest/actions/workflows#create-a-workflow-dispatch-event).
 2. Return to the destination repo's **Settings → Environments → staging**. Under **Deployment branches and tags** choose **Selected branches and tags**. Add a **Branch** rule with the literal value `main`. Check that no tag or wildcard rule grants additional access. See [GitHub environment setup](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments).
 3. Choose **Add environment secret**, paste the exact name and value, and save. For the multiline key, paste the entire file. Check the resulting list of secret names without sharing the values. If a value is wrong, replace it. Do not print it in an Actions log to debug.
-4. Confirm that the VM-only GHCR reader, the VM's Git deploy key, the two dispatch tokens, the source reader and the Actions SSH key have distinct purposes. The built-in workflow token supplies `DEPLOY_TOKEN` automatically. There is no additional secret with that name.
+4. Confirm that the VM's Git deploy key, the two dispatch tokens, the source reader, the Actions SSH key and, for private images, the VM's GHCR token have distinct purposes. The built-in workflow token supplies `DEPLOY_TOKEN` automatically. There is no additional secret with that name.
 
 **Check** — each app has one environment secret and deployment has six, or five when using port 22 without `SSH_PORT`. All three repository variables are still off. The database repo has no staging environment.
 
