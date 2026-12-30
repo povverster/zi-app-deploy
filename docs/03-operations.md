@@ -45,7 +45,7 @@ The VM stores these records under `/opt/ziapp/staging` with `deploy/`, `staging.
 
 ## Check the site
 
-- From outside the VM, visit `https://YOUR-HOST/health`. Expect `Healthy` and a valid certificate. Refresh `/portfolios` directly. The page should load without a web-server 404.
+- From outside the VM, visit `https://invest-staging.zorjd.com/health`. Expect `Healthy` and a valid certificate. Refresh `/portfolios` directly. The page should load without a web-server 404.
 - Sign in as a normal test user, create or rename a synthetic portfolio, refresh and sign out. Verify another user cannot see its contents. Verify a normal user cannot create accounts. Test the changed feature on a narrow screen too.
 - Before inviting testers, use the [release checklist](https://github.com/povverster/zi-app-web/blob/main/docs/release-checks.md) as a manual scenario for fictional trades and reports. Check the required instrument and exchange-rate inputs first. The staging stack never automatically imports the browser fixtures, real investment data or live price history.
 - Record the URL, time, run link and result. A successful automated deployment alone does not exercise the complete browser journey.

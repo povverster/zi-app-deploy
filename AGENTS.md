@@ -2,7 +2,7 @@
 
 ## Handoff for the shared VM, 2026-12-29
 
-- Staging and production share one VM behind the host's nginx, which also serves unrelated sites. ZiApp publishes only loopback ports. Never stop nginx, take ports 80 or 443, or reload without `nginx -t`. Keep real server configuration out of this repository.
+- Staging and production share one VM behind the host's nginx, which also serves unrelated sites. ZiApp publishes only loopback ports. Never stop nginx, take ports 80 or 443, or reload without `nginx -t`. The owner chose to publish the real site addresses here so that guide blocks can be pasted as they are. Keep the server's IP address, other configuration and secrets out of this repository.
 - One `compose.yml` serves both. `scripts/settings.py` loads `staging.env` or `production.env` and derives project and database names. nginx reaches Caddy through the network gateway `.1`, Caddy trusts only that address (`TRUSTED_PROXY`) and the API trusts only Caddy at `.10`. Keep all three aligned.
 - Production is manual. `promote.sh`, installed at `/opt/ziapp/production/promote.sh`, deploys the release in staging's `current.json`. Do not give GitHub access to production.
 - Merge the companion web change before the first deployment. Older web images ignore `TRUSTED_PROXY` and sign-in fails behind nginx.
