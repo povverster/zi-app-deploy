@@ -45,7 +45,9 @@ EF migrations to change an old product version.
 - TypeScript 6.0.3 is the latest stable compiler accepted by typescript-eslint
   8.75.0. Check `npm view typescript-eslint@latest peerDependencies` before
   upgrading to TypeScript 7. Keep normal peer dependency checks enabled.
-- The API uses .NET 11, a standard-term support release. Track
+- The API runs on .NET 10, a long-term support release. Before moving to .NET 11
+  or later, run `/lib64/ld-linux-x86-64.so.2 --help | grep x86-64-v2` on the VM.
+  It must say `supported`. Otherwise .NET 11 does not start there. Track
   [Microsoft's support dates](https://dotnet.microsoft.com/platform/support/policy/dotnet-core).
   For a framework change also update the web real-API runner's compiled DLL path.
 - When a NuGet update is intentional, regenerate the lockfiles with
