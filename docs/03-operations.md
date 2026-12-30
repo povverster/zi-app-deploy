@@ -52,7 +52,7 @@ The VM stores these records under `/home/ziapp/zi-staging` with `deploy/`, `stag
 
 ## Look at the VM safely
 
-Sign in with your **administrator** account and run `sudo -iu ziapp`. The restricted Actions key cannot open a terminal. These read-only checks work even before the first successful deployment.
+Sign in with your **administrator** account and run `sudo -iu ziapp`, or connect as `ziapp` if you [added your personal key](02-ci-cd-setup-step-by-step.md#optional-sign-in-directly-as-ziapp). The restricted Actions key cannot open a terminal. These read-only checks work even before the first successful deployment.
 
 ```bash
 cd "$HOME/zi-staging"
