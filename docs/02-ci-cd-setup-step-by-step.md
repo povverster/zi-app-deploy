@@ -21,8 +21,8 @@ Ubuntu ── outbound ──→ GitHub for deploy files and GHCR for web and AP
 | Steps | Work location | Outcome |
 | --- | --- | --- |
 | [1–5](#1-check-the-repositories) | GitHub and your computer | Green required checks, protected branches and verified packages |
-| [6–7](#6-prepare-ubuntu-dns-and-docker) | DNS provider and VM | Docker runs under the deployment user and can read both images |
-| [8–10](#8-configure-the-database) | VM, your computer and GitHub | Private database configuration, nginx with HTTPS and scoped deployment credentials |
+| [6–7](#6-prepare-ubuntu-dns-and-docker) | DNS provider and VM | Docker and the deployment files are ready |
+| [8–10](#8-configure-the-database) | VM, your computer and GitHub | Settings, nginx with HTTPS and access for GitHub Actions |
 | [11–13](#11-run-the-first-deployment) | GitHub, browser and VM | HTTPS site, working accounts and a verified backup |
 | [14–16](#14-enable-and-test-automatic-deployment) | GitHub and browser | Automatic releases, a rollback exercise and operator handoff |
 | [17](#17-add-production) | VM and browser | A separate production site that you update by hand |
@@ -74,7 +74,7 @@ If the plan or repository visibility makes a control unavailable, consult [GitHu
 
 1. Merge each approved PR with **Squash and merge** or **Create a merge commit**. Check the latest push run if the PR was merged already. For related changes, merge a compatible API before its screen. Never merge a red required check.
 2. On each merged PR open the merged commit. In **Actions**, find its CI run for **push** on **main**. Match the short commit ID. A green check from the earlier PR is separate. DB and deploy finish with `validate`. In each app check that `publish` is green too.
-3. In the app run's **Summary → Artifacts**, look for `staging-release-1` on the first attempt or the matching attempt number on a rerun. Download it and open `release.json` if needed. Confirm the repository, commit, run, attempt and `@sha256:…` image identifier match this run. The artifact records which package to deploy. Keep the package and artifact available.
+3. In the app run's **Summary → Artifacts**, look for `staging-release-1` on the first attempt or the matching attempt number on a rerun. You do not need to download it. The deployment reads it to find the right image. Keep the package and artifact available.
 4. Open **povverster → Packages**. Check both `zi-app-api` and `zi-app-web`. Verify the tag `sha-<commit>-<run>-<attempt>` and whether the package is public or private. The VM can download public images without a token. If an upload is denied, open the affected **Package settings → Manage Actions access** and check that its own publishing repository has **Write** access. Inspect the job's token permissions for `Packages: write`. A successful login or a few uploaded layers alone do not mean the image published. See [package access](https://docs.github.com/en/packages/learn-github-packages/configuring-a-packages-access-control-and-visibility).
 5. A skipped staging job is expected while the switches are off. Do not press **Run workflow** as a test while disabled. The manual deployment explicitly refuses to proceed.
 
@@ -174,101 +174,104 @@ Step 9 adds a separate, restricted key for GitHub Actions to the same file.
 
 ## 7. Give the VM read access to GitHub and GHCR
 
-Run these steps **as ziapp on the VM**. The VM downloads deployment files from Git and the two built images from GHCR. It needs no application source checkouts.
+The VM needs a copy of `zi-app-deploy`. It does not need the source code of the applications. **You do not download any images here.** The first deployment in step 11 does that by itself.
+
+### 7.1 Create a key for reading the repository
+
+**Where:** VM, as `ziapp`.
 
 ```bash
-whoami
-docker info >/dev/null
-install -d -m 700 "$HOME/.ssh" "$HOME/zi-staging"
-ssh-keygen -t ed25519 -N '' -f "$HOME/.ssh/id_ed25519" -C "zi-staging-read-deploy"
-cat "$HOME/.ssh/id_ed25519.pub"
+install -d -m 700 ~/.ssh ~/zi-staging
+test -f ~/.ssh/id_ed25519 || ssh-keygen -t ed25519 -N '' -f ~/.ssh/id_ed25519 -C "zi-staging-read-deploy"
+cat ~/.ssh/id_ed25519.pub
 ```
 
-Use a fresh key. Stop if prompted to overwrite an existing key. Copy the printed **public** line into **zi-app-deploy → Settings → Deploy keys → Add deploy key**. Leave write access unchecked. The private key stays on the VM. During the first clone compare the offered fingerprint with [GitHub's published fingerprints](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/githubs-ssh-key-fingerprints) before accepting.
+**Expected:** one line that starts with `ssh-ed25519`. Copy the whole line. An existing key is kept.
+
+### 7.2 Add the key to GitHub
+
+**Where:** GitHub, [zi-app-deploy → Settings → Deploy keys](https://github.com/povverster/zi-app-deploy/settings/keys).
+
+1. Click **Add deploy key**.
+2. **Title:** `zi-staging-vm`. **Key:** paste the line from 7.1.
+3. Leave **Allow write access** unticked and click **Add key**.
+
+### 7.3 Copy the deployment files
+
+**Where:** VM, as `ziapp`. Do this once. Running it again would overwrite your settings.
 
 ```bash
-cd "$HOME/zi-staging"
+cd ~/zi-staging
 umask 022
 git clone --branch main --single-branch git@github.com:povverster/zi-app-deploy.git deploy
-git -C deploy status --short --branch
-install -m 700 deploy/scripts/receive.sh "$HOME/zi-staging/receive.sh"
-install -m 600 deploy/staging.env.example "$HOME/zi-staging/staging.env"
+install -m 700 deploy/scripts/receive.sh receive.sh
+install -m 600 deploy/staging.env.example staging.env
+ls -l
 ```
 
-Run those `install` commands only on first setup. Recopying the example would overwrite your secrets. The receiver sits outside the checkout so it can verify the requested revision before updating the files. Review and reinstall it separately if that script changes.
+The first time, SSH asks whether to trust `github.com`. Type `yes` only if the fingerprint matches [GitHub's list](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/githubs-ssh-key-fingerprints).
 
-### Download the images
+**Expected:** `deploy`, `receive.sh` and `staging.env`.
 
-**Public images need no token and no `docker login`.** Start with these steps. Only if a download is refused, continue with [private images](#only-for-private-images-create-a-token).
-
-1. On GitHub open **zi-app-api → Actions → API CI**. Select the newest green run on `main`.
-2. On its **Summary** page scroll down to **Artifacts** and download `staging-release-1`. The number is higher if the run was repeated.
-3. Unzip it and open `release.json`. Copy the `image` value without quotation marks. It looks like `ghcr.io/povverster/zi-app-api@sha256:…`.
-4. Do the same in **zi-app-web → Actions → Web CI**.
-5. On the **VM as ziapp**, run this block and paste each value when asked:
-
-```bash
-read -rp "API image including @sha256 digest: " api_image
-read -rp "Web image including @sha256 digest: " web_image
-docker pull "$api_image"
-docker pull "$web_image"
-unset api_image web_image
-```
-
-**Check** — both downloads finish with `Status: Downloaded newer image` or `Image is up to date`. `git -C "$HOME/zi-staging/deploy" status --short --branch` reports a clean `main`. Continue with step 8.
+**If it fails** with `Permission denied (publickey)`, check the key from 7.2.
 
 ### Only for private images: create a token
 
-Skip this section if both downloads worked. If GHCR answers `denied` or `unauthorized`, first check the pasted value for mistakes. Then open **povverster → Packages** and check whether the package is marked **Private**. Do not make a private package public just to fix access.
+**Skip this if your images are public.** The VM can then download them without a login. To check, open **your GitHub profile → Packages**. Private packages are marked **Private**.
 
-1. Sign in to GitHub with an account that can read both packages. Open **profile picture → Settings → Developer settings → Personal access tokens → Tokens (classic)**. GHCR does not accept fine-grained tokens.
-2. Choose **Generate new token → Generate new token (classic)**. Enter a name such as `zi-staging-vm-packages`.
-3. Choose an expiry date, for example 90 days, and add a calendar reminder to replace the token before then.
-4. Select only `read:packages`. Leave every other box empty.
-5. Choose **Generate token** and copy it. GitHub shows it only once. Save it in your password manager.
-6. On the **VM as ziapp**, run this block. Enter the GitHub username, then paste the token. Nothing appears while you paste.
+1. Open [GitHub → Tokens (classic)](https://github.com/settings/tokens) and choose **Generate new token (classic)**. GHCR does not accept fine-grained tokens.
+2. **Note:** `zi-staging-ghcr`. **Expiration:** pick a date and put a reminder in your calendar.
+3. Tick only `read:packages`, click **Generate token** and copy it. GitHub shows it only once.
+4. On the VM as `ziapp`, run this with your GitHub username. At `Password:` paste the token. Nothing shows while you paste.
 
 ```bash
-read -rp "GitHub username: " registry_user
-read -rsp "GitHub token: " registry_token
-echo
-printf '%s' "$registry_token" | docker login ghcr.io -u "$registry_user" --password-stdin
-unset registry_token
-chmod 700 "$HOME/.docker"
-chmod 600 "$HOME/.docker/config.json"
+docker login ghcr.io -u YOUR_GITHUB_NAME
 ```
 
-**Check** — expect `Login Succeeded`, then repeat the image downloads above. Docker stores the token on the VM in `~/.docker/config.json`. Never put it in a command, a ticket or a chat.
+**Expected:** `Login Succeeded`. Docker keeps the token in `/home/ziapp/.docker/config.json`. When it expires, create a new one and run `docker login` again.
 
 ## 8. Configure the database
 
-Still as **ziapp**, generate two different database passwords in a private terminal.
+### Create the settings
+
+**Where:** VM, as `ziapp`.
+
+1. Create the two database passwords. This writes them to the file without showing them and keeps values that are already set.
 
 ```bash
-openssl rand -hex 32
-openssl rand -hex 32
-nano "$HOME/zi-staging/staging.env"
+python3 - ~/zi-staging/staging.env <<'PY'
+import secrets, sys
+from pathlib import Path
+path = Path(sys.argv[1])
+lines = path.read_text().splitlines()
+for i, line in enumerate(lines):
+    if line in ("DB_ADMIN_PASSWORD=", "DB_APP_PASSWORD="):
+        lines[i] = line + secrets.token_hex(32)
+path.write_text("\n".join(lines) + "\n")
+print("Passwords are set.")
+PY
 ```
 
-Save each secret securely in your team's password manager. Keep one `NAME=value` per line with no spaces around `=`. Fill in the three values below and leave the other lines as they are. Do not include backticks, quotation marks or placeholders.
-
-| Setting | What to enter |
-| --- | --- |
-| `SITE_DOMAIN` | Your lowercase staging hostname only, without `https://`, `www.`, a path or a port |
-| `DB_ADMIN_PASSWORD` | First 64-character lowercase hex output, for PostgreSQL initialization |
-| `DB_APP_PASSWORD` | Second 64-character lowercase hex output, for the separate `ziapp` database role |
-
-In nano press **Ctrl+O**, **Enter**, **Ctrl+X**. Check `stat -c '%a %n' "$HOME/zi-staging/staging.env"` shows `600`. Database passwords initialize the empty volume only. Changing this file alone cannot rotate existing roles. Keep it outside Git and out of logs. Avoid printing resolved Compose configuration.
-
-**Check** — run this configuration check as `ziapp`. It uses placeholder image names and should finish silently. It creates no containers.
+2. Set the address.
 
 ```bash
-cd "$HOME/zi-staging/deploy"
-API_IMAGE=unused-api:local WEB_IMAGE=unused-web:local docker compose -p ziapp-staging \
-  --env-file ../staging.env -f compose.yml config --quiet
+nano ~/zi-staging/staging.env
 ```
 
-If `WEB_PORT` or `EDGE_PREFIX` is already used on this VM, choose a free value now. `sudo ss -ltn` lists used ports and `ip route` lists used networks.
+Change only `SITE_DOMAIN`. Write your staging hostname without `https://` and `www.`. Save with **Ctrl+O, Enter, Ctrl+X**. Copy the two passwords to your password manager. Do not change them after the first deployment: the database keeps the first ones.
+
+3. Check the file.
+
+```bash
+cd ~/zi-staging/deploy
+stat -c '%a %n' ../staging.env
+API_IMAGE=unused-api:local WEB_IMAGE=unused-web:local docker compose \
+  --env-file ../staging.env -f compose.yml config --quiet && echo "Settings are complete"
+```
+
+**Expected:** `600 ../staging.env` and `Settings are complete`.
+
+If `WEB_PORT` or `EDGE_PREFIX` is already used on this VM, choose a free value now. `ss -ltn` lists used ports and `ip route` lists used networks.
 
 ### Configure nginx and HTTPS
 
@@ -343,64 +346,112 @@ curl -sS -o /dev/null -w '%{http_code}\n' "https://$site/health"
 
 ## 9. Give GitHub Actions restricted SSH access
 
-| Identity | Private part stays in | Public part goes to |
-| --- | --- | --- |
-| Your personal login | Your computer | Your VM administrator account and, if you [chose to](#optional-sign-in-directly-as-ziapp), `ziapp` |
-| VM reads Git from step 7 | VM service account | Deploy repository's read-only deploy key |
-| Actions requests a deployment | GitHub staging environment in zi-app-deploy | Restricted entry for the `ziapp` account |
-| SSH host identity | VM SSH service | Independently verified `SSH_KNOWN_HOSTS` entry in GitHub |
+GitHub logs in to the VM as `ziapp` to start a deployment. It gets its own key, which can only run `receive.sh`.
 
-The next key authorizes GitHub Actions to request a deployment. On your **trusted administrator computer**, generate a dedicated Ed25519 key. In PowerShell use `ssh-keygen -t ed25519 -f "$HOME/.ssh/zi-staging-actions" -C "zi-actions-to-staging"`. Use a fresh filename. Press Enter twice for an empty passphrase so the automated job can use it. Protect the private file. Use `Get-Content "$HOME/.ssh/zi-staging-actions.pub"` to copy the public line.
+| Key | Used for |
+| --- | --- |
+| Your personal key | Your own logins. Never give it to GitHub Actions. |
+| `~/.ssh/id_ed25519` on the VM, from step 7 | The VM reads the deploy repository |
+| `zi-staging-actions`, from this step | GitHub Actions starts a deployment |
 
-1. As **ziapp on the VM**, use `nano "$HOME/.ssh/authorized_keys"`. Append **one line**, replacing the public-key portion below with the complete line from `zi-staging-actions.pub`. Keep the restriction and command prefix on this line only. If your personal key is already in the file, leave its line unchanged and put the new one below it. Never use your personal key for GitHub Actions.
-2. Save and run `chmod 600 "$HOME/.ssh/authorized_keys"`. The new key can request `ziapp-stage` through the receiver. A normal interactive SSH session with that key should fail.
-3. Put the **private** file, including its BEGIN/END lines, in the zi-app-deploy environment secret `SSH_PRIVATE_KEY` in step 10. Never put that private file on the VM or in Git.
+### 9.1 Create the key
 
-```text
-restrict,command="/home/ziapp/zi-staging/receive.sh" ssh-ed25519 REPLACE_WITH_PUBLIC_KEY zi-actions-to-staging
-```
-
-To verify the server itself, read its host public key from the **trusted VM console**. This is a third identity, already owned by the SSH server.
+**Where:** VM, as `ziapp`.
 
 ```bash
-sudo ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub
-sudo cat /etc/ssh/ssh_host_ed25519_key.pub
+ssh-keygen -t ed25519 -N '' -C "zi-actions-to-staging" -f ~/zi-staging-actions
+printf '\nrestrict,command="/home/ziapp/zi-staging/receive.sh" %s\n' "$(cat ~/zi-staging-actions.pub)" >> ~/.ssh/authorized_keys
+chmod 600 ~/.ssh/authorized_keys
+tail -n 1 ~/.ssh/authorized_keys
 ```
 
-Run those two commands as your normal administrator. Build one `SSH_KNOWN_HOSTS` line from the exact hostname you will use as `SSH_HOST` followed by the key type and public key text from the second command. Use `stage.your-domain.tld ssh-ed25519 AAAA...` on port 22 or `[stage.your-domain.tld]:2222 ssh-ed25519 AAAA...` on port 2222. Replace the examples with real values. Never accept an unverified host key from a failed run.
+**Expected:** one line that starts with `restrict,command=` and ends with `zi-actions-to-staging`. Your own key in this file stays as it is.
+
+### 9.2 Test the key
+
+```bash
+ssh -i ~/zi-staging-actions -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=no \
+  -o UserKnownHostsFile=/dev/null ziapp@127.0.0.1 whoami; echo "exit $?"
+```
+
+**Expected:** `exit 1` and **no** `ziapp` line. The VM accepts the key but refuses every command except a deployment. A "Permanently added" warning is normal.
+
+**If it fails:** `Permission denied` and `exit 255` mean that the key is not in `authorized_keys`. If you see `ziapp`, the `restrict,command=` part is missing. Fix the line before you continue.
+
+### 9.3 Print the values for GitHub
+
+Put your staging hostname in the first line:
+
+```bash
+SSH_HOST=stage.your-domain.tld
+echo "$SSH_HOST $(cut -d' ' -f1,2 /etc/ssh/ssh_host_ed25519_key.pub)"
+```
+
+**Expected:** one line, `stage.your-domain.tld ssh-ed25519 AAAA…`. This is `SSH_KNOWN_HOSTS` in the next step. If SSH uses another port, for example 2222, write the name as `[stage.your-domain.tld]:2222`.
 
 ## 10. Configure GitHub environments and secrets
 
-In **zi-app-deploy**, **zi-app-api** and **zi-app-web** only, go to **Settings → Environments → New environment**, name it `staging` and restrict deployment branches to the selected **branch** `main` only. Do not add tags. Leave required environment reviewers off for automatic staging after PR review. Use **Environment secrets → Add secret**. The repository switches from step 2 stay off during credential setup.
+This does not start a deployment.
 
-| Where | Secret name | Value |
-| --- | --- | --- |
-| web and API, each | `DEPLOY_DISPATCH_TOKEN` | A separate fine-grained token for each, limited to **zi-app-deploy** with **Actions read and write** to start and track a run |
-| deploy | `SOURCE_READ_TOKEN` | Fine-grained token limited to **zi-app-web and zi-app-api** with read-only **Actions**, **Contents** and **Pull requests** |
-| deploy | `SSH_HOST` | VM's reachable hostname or IPv4 address matching the pinned host entry |
-| deploy | `SSH_USER` | `ziapp` |
-| deploy | `SSH_PORT` | Optional, defaults to `22` |
-| deploy | `SSH_PRIVATE_KEY` | Private Actions key from step 9, including line breaks |
-| deploy | `SSH_KNOWN_HOSTS` | Verified host entry from step 9 |
+### 10.1 Create the token that reads the builds
 
-For fine-grained tokens open **GitHub profile → Settings → Developer settings → Personal access tokens → Fine-grained tokens**. Select the owner `povverster`, only the repositories in the table, the stated repository permissions and an expiry. Metadata read is automatic. Use a token owner with the corresponding access. Record who renews each token and when. GitHub supplies the built-in `GITHUB_TOKEN` for each repository's own work. If your images are private, the registry token from step 7 stays on the VM. No GitHub secret needs a database password.
+**Where:** GitHub, [Fine-grained tokens → Generate new token](https://github.com/settings/personal-access-tokens/new).
 
-### Enter and check each credential
+1. **Token name:** `zi-staging-source-read`. **Resource owner:** `povverster`. **Expiration:** pick a date and put a reminder in your calendar.
+2. **Repository access:** **Only select repositories** → `zi-app-api` and `zi-app-web`.
+3. **Permissions → Repositories:** add **Actions**, **Contents** and **Pull requests**, all **Read-only**. **Metadata** is added automatically.
+4. Click **Generate token** and copy it. GitHub shows it only once.
 
-1. For each fine-grained token, choose **Generate new token**, a recognizable name and an expiry. Use **Only select repositories**. Add the exact permissions in the table. Review the selection before generating. Create two separate dispatch tokens so the API and web can be rotated independently. See [GitHub workflow dispatch permissions](https://docs.github.com/en/rest/actions/workflows#create-a-workflow-dispatch-event).
-2. Return to the destination repo's **Settings → Environments → staging**. Under **Deployment branches and tags** choose **Selected branches and tags**. Add a **Branch** rule with the literal value `main`. Check that no tag or wildcard rule grants additional access. See [GitHub environment setup](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments).
-3. Choose **Add environment secret**, paste the exact name and value, and save. For the multiline key, paste the entire file. Check the resulting list of secret names without sharing the values. If a value is wrong, replace it. Do not print it in an Actions log to debug.
-4. Confirm that the VM's Git deploy key, the two dispatch tokens, the source reader, the Actions SSH key and, for private images, the VM's GHCR token have distinct purposes. The built-in workflow token supplies `DEPLOY_TOKEN` automatically. There is no additional secret with that name.
+### 10.2 Add the secrets
 
-**Check** — each app has one environment secret and deployment has six, or five when using port 22 without `SSH_PORT`. All three repository variables are still off. The database repo has no staging environment.
+**Where:** GitHub, [zi-app-deploy → Settings → Environments](https://github.com/povverster/zi-app-deploy/settings/environments) → `staging`.
+
+If `staging` does not exist, click **New environment** and create it. Under **Deployment branches and tags** choose **Selected branches and tags** and allow only the branch `main`. Do not add reviewers.
+
+Click **Add environment secret** once for each row:
+
+| Name | Value |
+| --- | --- |
+| `SOURCE_READ_TOKEN` | The token from 10.1 |
+| `SSH_HOST` | Your staging hostname, the same as in 9.3 |
+| `SSH_USER` | `ziapp` |
+| `SSH_KNOWN_HOSTS` | The whole line from 9.3 |
+| `SSH_PRIVATE_KEY` | On the VM run `cat ~/zi-staging-actions`. Copy **all** lines, from `-----BEGIN` to `KEY-----` at the end |
+
+Add `SSH_PORT` only if SSH does not use port 22.
+
+**Expected:** five secrets in the `staging` environment. Check the names. GitHub never shows the values again.
+
+### 10.3 Delete the key files from the VM
+
+**Where:** VM, as `ziapp`. The private key now lives only in GitHub.
+
+```bash
+rm ~/zi-staging-actions ~/zi-staging-actions.pub
+```
 
 ## 11. Run the first deployment
 
-1. Pause merges. Open **Actions** for deployment, API and web. Check the latest `main` commits each came from a merged PR and have green push builds. Confirm both app artifacts are downloadable. [Refresh expired records](03-operations.md#retry-safely) before starting.
-2. In **zi-app-deploy → Settings → Secrets and variables → Actions → Variables** edit `AUTO_STAGING_ENABLED` to `true`. Keep the app switches off. The deployment repo can now deploy when its own main build succeeds.
-3. In **zi-app-deploy → Actions → Deploy staging** select **Run workflow → main → Run workflow**. Open the new run, then the **deploy** job. No image tag or user-supplied command is required.
-4. Expand **Verify merged heads, successful CI and exact image evidence**. Compare the three commit IDs against GitHub. The next step sends the verified release to the receiver. It pulls the images, starts PostgreSQL, captures a pre-migration backup, runs EF migrations and starts the services.
-5. Expect the job to confirm the HTTPS hostname and record `current.json`. If it fails, leave the app switches off. Use the [symptom table](03-operations.md#find-the-problem). A failure after a migration can leave partially updated services. Inspect the actual containers before retrying.
+**Where:** GitHub.
+
+1. Open [zi-app-deploy → Settings → Secrets and variables → Actions → Variables](https://github.com/povverster/zi-app-deploy/settings/variables/actions). Set `AUTO_STAGING_ENABLED` to `true`. If it is missing, click **New repository variable**. Leave it `false` in the API and web repositories for now.
+2. Open **Actions** in `zi-app-deploy`, `zi-app-api` and `zi-app-web`. The newest run on `main` must be green in all three. Do not merge anything until the deployment ends.
+3. Open [zi-app-deploy → Actions → Deploy staging](https://github.com/povverster/zi-app-deploy/actions/workflows/staging.yml). Click **Run workflow**, keep `main` and click the green **Run workflow**.
+4. Open the new run and click **deploy**.
+
+GitHub finds the newest tested versions by itself. The VM then downloads the images, starts the database, saves a backup, updates the database and starts ZiApp.
+
+**Expected:** the job is green. The last step ends with `Verified https://stage.your-domain.tld and recorded current.json`.
+
+**If it fails:** open the red step and read its last lines.
+
+| Message | What to do |
+| --- | --- |
+| `wait for the latest main CI to pass` | Wait for the green run in the named repository, then start again. |
+| `no valid artifacts found` or a missing artifact | The build is older than 90 days. [Refresh it](03-operations.md#retry-safely). |
+| `Permission denied (publickey)` or `Host key verification failed` | Check `SSH_PRIVATE_KEY` or `SSH_KNOWN_HOSTS` from step 10. |
+| `denied` or `unauthorized` during the image download | Your images are private. [Create the token](#only-for-private-images-create-a-token). |
+| Anything else | Use the [symptom table](03-operations.md#find-the-problem) before you try again. |
 
 ## 12. Verify HTTPS and create the first accounts
 
@@ -433,7 +484,13 @@ Expect **Verification only. No data changed.** Save the folder privately off the
 
 ## 14. Enable and test automatic deployment
 
-In **zi-app-api** and **zi-app-web**, open **Settings → Secrets and variables → Actions → Variables** and set `AUTO_STAGING_ENABLED` to `true`. Keep the deploy switch on. Resume merges. Test one repository at a time with small, reviewed changes using the [team workflow](01-team-workflow.md).
+Until now you started deployments by hand. These steps let a merge in the API or web repository start one.
+
+1. Open [Fine-grained tokens → Generate new token](https://github.com/settings/personal-access-tokens/new). Create two tokens, `zi-api-dispatch` and `zi-web-dispatch`. For both choose **Only select repositories** → `zi-app-deploy`, and the permission **Actions: Read and write**. Put a reminder for the expiry date in your calendar.
+2. In **zi-app-api → Settings → Environments → staging** add the environment secret `DEPLOY_DISPATCH_TOKEN` with the first token. Do the same in **zi-app-web** with the second token. If the environment is missing, create it as in step 10.2.
+3. In **zi-app-api** and **zi-app-web**, open **Settings → Secrets and variables → Actions → Variables** and set `AUTO_STAGING_ENABLED` to `true`.
+
+Keep the deploy switch on. Resume merges. Test one repository at a time with small, reviewed changes using the [team workflow](01-team-workflow.md).
 
 | Test | What to follow in GitHub | What to verify |
 | --- | --- | --- |
@@ -476,12 +533,9 @@ umask 022
 git clone --branch main --single-branch git@github.com:povverster/zi-app-deploy.git deploy
 install -m 700 deploy/scripts/promote.sh "$HOME/zi-production/promote.sh"
 install -m 600 deploy/production.env.example "$HOME/zi-production/production.env"
-openssl rand -hex 32
-openssl rand -hex 32
-nano "$HOME/zi-production/production.env"
 ```
 
-Enter the production hostname in `SITE_DOMAIN` and the two **new** passwords. Never copy them from staging. Save them in your password manager.
+Now create the settings as in [step 8](#create-the-settings), but replace `zi-staging` with `zi-production` and `staging.env` with `production.env` in the commands, and enter your production hostname. The passwords are new ones. Never copy them from staging.
 
 Then repeat [Configure nginx and HTTPS](#configure-nginx-and-https) from point 3 as the **VM administrator** with these values:
 
