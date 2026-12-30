@@ -143,6 +143,35 @@ The last line opens a shell as the new deployment user. Its home should be `/hom
 
 **Check** — run `whoami` and `docker info >/dev/null` in the new session. Expect `ziapp` and no Docker error. From a separate computer use `Resolve-DnsName stage.your-domain.tld` in PowerShell. Check the returned address against the VM. Verify the website in step 12.
 
+### Optional: sign in directly as ziapp
+
+You can always sign in as the administrator and run `sudo -iu ziapp`. To connect as `ziapp` directly, add your personal public key. Anyone with that key controls staging and production, so protect it with a passphrase.
+
+1. In **PowerShell on your computer**, show your public key. Change the file name if you use another key. Copy the whole line. Never copy the file without `.pub`.
+
+```powershell
+Get-Content "$HOME\.ssh\id_ed25519.pub"
+```
+
+2. On the **VM as ziapp**, paste it on its own line and save. Create this file as `ziapp`, not as `root`, or SSH may refuse to use it.
+
+```bash
+install -d -m 700 "$HOME/.ssh"
+nano "$HOME/.ssh/authorized_keys"
+chmod 600 "$HOME/.ssh/authorized_keys"
+ls -l "$HOME/.ssh/authorized_keys"
+```
+
+Expect `-rw-------` and the owner `ziapp ziapp`.
+
+3. Keep the current session open and test from a **new PowerShell window**.
+
+```powershell
+ssh ziapp@stage.your-domain.tld
+```
+
+Step 9 adds a separate, restricted key for GitHub Actions to the same file.
+
 ## 7. Give the VM read access to GitHub and GHCR
 
 Run these steps **as ziapp on the VM**. The VM downloads deployment files from Git and the two built images from GHCR. It needs no application source checkouts.
@@ -297,14 +326,14 @@ curl -sS -o /dev/null -w '%{http_code}\n' "https://$site/health"
 
 | Identity | Private part stays in | Public part goes to |
 | --- | --- | --- |
-| Your personal login | Your computer | Your VM administrator account |
+| Your personal login | Your computer | Your VM administrator account and, if you [chose to](#optional-sign-in-directly-as-ziapp), `ziapp` |
 | VM reads Git from step 7 | VM service account | Deploy repository's read-only deploy key |
 | Actions requests a deployment | GitHub staging environment in zi-app-deploy | Restricted entry for the `ziapp` account |
 | SSH host identity | VM SSH service | Independently verified `SSH_KNOWN_HOSTS` entry in GitHub |
 
 The next key authorizes GitHub Actions to request a deployment. On your **trusted administrator computer**, generate a dedicated Ed25519 key. In PowerShell use `ssh-keygen -t ed25519 -f "$HOME/.ssh/zi-staging-actions" -C "zi-actions-to-staging"`. Use a fresh filename. Press Enter twice for an empty passphrase so the automated job can use it. Protect the private file. Use `Get-Content "$HOME/.ssh/zi-staging-actions.pub"` to copy the public line.
 
-1. As **ziapp on the VM**, use `nano "$HOME/.ssh/authorized_keys"`. Append **one line**, replacing the public-key portion below with the complete line from `zi-staging-actions.pub`. Keep the restriction and command prefix. Preserve any existing entries.
+1. As **ziapp on the VM**, use `nano "$HOME/.ssh/authorized_keys"`. Append **one line**, replacing the public-key portion below with the complete line from `zi-staging-actions.pub`. Keep the restriction and command prefix on this line only. If your personal key is already in the file, leave its line unchanged and put the new one below it. Never use your personal key for GitHub Actions.
 2. Save and run `chmod 600 "$HOME/.ssh/authorized_keys"`. The new key can request `ziapp-stage` through the receiver. A normal interactive SSH session with that key should fail.
 3. Put the **private** file, including its BEGIN/END lines, in the zi-app-deploy environment secret `SSH_PRIVATE_KEY` in step 10. Never put that private file on the VM or in Git.
 
@@ -489,7 +518,7 @@ The next day, check that `~/zi-production/backup.log` ends with `Verified manual
 scp -r adminuser@invest.your-domain.tld:/home/ziapp/zi-production/backups D:\private\ziapp-backups
 ```
 
-The administrator login must be able to read that folder. The archives contain your real data and are not encrypted.
+The administrator login must be able to read that folder. If you [added your key to `ziapp`](#optional-sign-in-directly-as-ziapp), you can use `ziapp` instead of `adminuser`. The archives contain your real data and are not encrypted.
 
 4. Practice a restore from a copy on [a separate machine](06-backup-and-restore.md#4-prepare-a-separate-recovery-vm).
 
