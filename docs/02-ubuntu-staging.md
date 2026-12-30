@@ -24,11 +24,11 @@ Staging and production run on the same VM. The tables use staging names. For pro
 | Administrator's computer | Personal SSH key and trusted operator tools | Keep private. Never share your administrator login. |
 | GitHub Actions | Application build logs and release evidence | Rebuild via CI. Never edit the release artifact. |
 | GitHub staging environments | Two dispatch tokens, a source reader and restricted SSH settings split across three repos | Rotate in the owning repository and verify a new run. |
-| `/home/ziapp/zi-staging/deploy` | Deployment Git checkout | A reviewed deployment advances the clean checkout to a specific commit. |
-| `~/zi-staging/receive.sh` | Installed SSH receiver | Reinstall manually after review while idle. See [operations](03-operations.md#pause-recover-and-roll-back). |
-| `~/zi-staging/staging.env` | Hostname and database settings | Edit privately as `ziapp`. Mode `600`. Never overwrite with the template. |
-| `~/zi-staging/backups` | Default database backup folders | Maintain private off-host copies. Check restore and retention separately. |
-| `~/zi-staging/current.json`, `previous.json`, `candidate.json` | Last verified release, preceding distinct release and pending attempt | Compare with running containers after failure. Never edit to force a rollback. |
+| `/opt/ziapp/staging/deploy` | Deployment Git checkout | A reviewed deployment advances the clean checkout to a specific commit. |
+| `/opt/ziapp/staging/receive.sh` | Installed SSH receiver | Reinstall manually after review while idle. See [operations](03-operations.md#pause-recover-and-roll-back). |
+| `/opt/ziapp/staging/staging.env` | Hostname and database settings | Edit privately as `ziapp`. Mode `600`. Never overwrite with the template. |
+| `/opt/ziapp/staging/backups` | Default database backup folders | Maintain private off-host copies. Check restore and retention separately. |
+| `/opt/ziapp/staging/current.json`, `previous.json`, `candidate.json` | Last verified release, preceding distinct release and pending attempt | Compare with running containers after failure. Never edit to force a rollback. |
 | `/etc/nginx/sites-available/ziapp-*.conf`, `/etc/letsencrypt` | Public HTTPS sites and certificates | Edit as administrator. Run `sudo nginx -t` before every reload. Certbot renews certificates. |
 | Docker volumes | PostgreSQL and Data Protection keys | Preserve across upgrades. Database dumps do not include the keys. |
 
@@ -36,7 +36,7 @@ Staging and production run on the same VM. The tables use staging names. For pro
 
 | | Staging | Production |
 | --- | --- | --- |
-| Folder | `~/zi-staging` | `~/zi-production` |
+| Folder | `/opt/ziapp/staging` | `/opt/ziapp/production` |
 | Settings | `staging.env` | `production.env` |
 | Docker project | `ziapp-staging` | `ziapp-production` |
 | Database | `ziapp_staging` | `ziapp_production` |

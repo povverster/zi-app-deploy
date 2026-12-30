@@ -3,7 +3,7 @@
 set -euo pipefail
 umask 077
 [[ ${SSH_ORIGINAL_COMMAND:-} == ziapp-stage ]] || exit 1
-cd "$HOME/zi-staging"
+cd /opt/ziapp/staging
 exec 9>deploy.lock
 flock -n 9 || { echo 'Another deployment holds the staging lock'; exit 1; }
 IFS= read -r -t 30 -n 2048 release

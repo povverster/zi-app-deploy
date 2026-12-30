@@ -41,7 +41,7 @@ This runs without GitHub credentials. Separately run the web [account-to-report 
 4. [deploy.py](../scripts/deploy.py) verifies input and settings, records `candidate.json`, pulls images and waits for PostgreSQL. On a changed API digest, including first install, it stops the API, dumps `ziapp_staging`, hashes and reads the complete archive and runs the API's one-shot `--migrate` command. Expect brief downtime. An unchanged API skips these steps. Review schema changes for compatibility before merging.
 5. Compose starts the services. A local HTTPS request using the real hostname and certificate must return database readiness, the application shell at `/portfolios` and an antiforgery token. Success promotes the candidate to `current.json` and retains the previous different release as `previous.json`. This records verified releases. It cannot guarantee the current state after a later failure.
 
-The VM stores these records under `/home/ziapp/zi-staging` with `deploy/`, `staging.env`, `receive.sh` and `backups/`. Only `deploy/` is a Git checkout. PostgreSQL and authentication keys have separate persistent Docker volumes. Keep the VM disk, snapshots, backups and keys private.
+The VM stores these records under `/opt/ziapp/staging` with `deploy/`, `staging.env`, `receive.sh` and `backups/`. Only `deploy/` is a Git checkout. PostgreSQL and authentication keys have separate persistent Docker volumes. Keep the VM disk, snapshots, backups and keys private.
 
 ## Check the site
 
@@ -55,7 +55,7 @@ The VM stores these records under `/home/ziapp/zi-staging` with `deploy/`, `stag
 Sign in with your **administrator** account and run `sudo -iu ziapp`, or connect as `ziapp` if you [added your personal key](02-ci-cd-setup-step-by-step.md#optional-sign-in-directly-as-ziapp). The restricted Actions key cannot open a terminal. These read-only checks work even before the first successful deployment.
 
 ```bash
-cd "$HOME/zi-staging"
+cd /opt/ziapp/staging
 git -C deploy status --short --branch
 git -C deploy log -1 --oneline
 docker ps -a --filter label=com.docker.compose.project=ziapp-staging \
@@ -72,7 +72,7 @@ Missing files are normal on the first deployment. For a failing service, copy it
 The website's **Create account** page is only for a signed-in super administrator. On the VM you can create any account, including the first administrator. Sign in with your administrator account, run `sudo -iu ziapp`, then:
 
 ```bash
-cd "$HOME/zi-staging/deploy"
+cd /opt/ziapp/staging/deploy
 bash scripts/create-user.sh staging someone@example.com "Display Name"
 ```
 
@@ -117,13 +117,13 @@ Add `--admin` for a super administrator. Administrators have no portfolios, so c
 - **Code-only regression** — if the old behavior works with the current schema, use **Revert** on the merged PR to create a new PR. Review and merge it normally. With merges paused elsewhere, re-enable deploy and run a new deployment after CI passes. Verify the site before enabling both app switches. This builds a new reviewed package. Editing `current.json` cannot roll back the site.
 - **Database problem** — keep other writers stopped. Have the database maintainer compare the schema and `__EFMigrationsHistory` with the migration files in the API repo. Prefer a tested forward fix. If data recovery is required, first restore a known good archive into a separate isolated database with matching PostgreSQL and roles. Verify migrations, accounts, ownership and report totals. Document which changes would be lost and obtain approval for the target and cutover before replacing any data. Preserve the original database. Never use `down -v` on staging.
 - **Backup limits** — see the [manual backup, retention and isolated restore guide](06-backup-and-restore.md). Automatic backups precede API migrations only. A later attempt can capture a partially migrated state. Identify the last known good archive by time and release. Keep encrypted copies off the VM and rehearse recovery.
-- **Credential or receiver change** — pause deployments, replace the affected credential, verify the new connection, revoke the old access and record its expiry. If a key leaked, revoke it immediately. To refresh the installed receiver after a reviewed change, verify the checkout matches the reviewed commit, then as `ziapp` run `install -m 700 "$HOME/zi-staging/deploy/scripts/receive.sh" "$HOME/zi-staging/receive.sh"` while idle. Restore the switches in the order in the [setup guide](02-ci-cd-setup-step-by-step.md).
+- **Credential or receiver change** — pause deployments, replace the affected credential, verify the new connection, revoke the old access and record its expiry. If a key leaked, revoke it immediately. To refresh the installed receiver after a reviewed change, verify the checkout matches the reviewed commit, then as `ziapp` run `install -m 700 /opt/ziapp/staging/deploy/scripts/receive.sh /opt/ziapp/staging/receive.sh` while idle. Restore the switches in the order in the [setup guide](02-ci-cd-setup-step-by-step.md).
 
 ## Production
 
-GitHub never deploys production. As `ziapp`, run `bash "$HOME/zi-production/promote.sh"` to release what staging last verified. See [step 17](02-ci-cd-setup-step-by-step.md#17-add-production).
+GitHub never deploys production. As `ziapp`, run `bash /opt/ziapp/production/promote.sh` to release what staging last verified. See [step 17](02-ci-cd-setup-step-by-step.md#17-add-production).
 
 - For the checks above, replace `staging` with `production` in folder, project and script arguments.
 - Before a release, test the change on staging and make sure a recent off-VM backup exists.
 - To go back to an older version, revert the change through a PR, let staging verify it, then promote it. A database change is not undone this way. Follow the database rules above.
-- `promote.sh` is installed outside the checkout. After a reviewed change to it, run `install -m 700 "$HOME/zi-production/deploy/scripts/promote.sh" "$HOME/zi-production/promote.sh"`.
+- `promote.sh` is installed outside the checkout. After a reviewed change to it, run `install -m 700 /opt/ziapp/production/deploy/scripts/promote.sh /opt/ziapp/production/promote.sh`.
