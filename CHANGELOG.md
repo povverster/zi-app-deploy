@@ -19,6 +19,7 @@ Planned work and development instructions are in [AGENTS.md](AGENTS.md).
 
 - **Breaking:** nginx on the host now handles HTTPS. The web container listens only on a loopback port and needs a web image that supports `TRUSTED_PROXY`. `compose.staging.yml` is now `compose.yml`. In `staging.env`, rename `STAGING_DOMAIN` to `SITE_DOMAIN` and add `ZIAPP_ENVIRONMENT`, `WEB_PORT` and `EDGE_PREFIX` from the example. Reinstall `receive.sh`.
 - **Breaking:** the VM folders moved from the home folder to `/opt/ziapp/staging` and `/opt/ziapp/production`. Move an existing folder with [these steps](docs/07-repository-transition.md#move-the-vm-folder-to-opt) and reinstall `receive.sh`.
+- The setup guide and the example settings use the real ZiApp addresses. The production step has its own complete blocks.
 - Commands in the setup guide can be pasted whole. They keep existing swap, nginx, certbot and settings.
 - The setup guide supports Ubuntu 26.04 and a VM that already hosts other sites.
 - The setup guide explains how to sign in directly as `ziapp` with a personal SSH key, separate from the restricted GitHub Actions key.

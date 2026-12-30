@@ -9,7 +9,7 @@ This tutorial takes a repository administrator and a server administrator throug
 - A trusted computer with Git, PowerShell and OpenSSH, a password manager and private storage for backups. Use fictional accounts and portfolios for testing.
 - A second isolated host for the restore exercise. Never test recovery by overwriting the staging database.
 
-Run each block on the machine specified. Replace `stage.your-domain.tld` with your staging name, `invest.your-domain.tld` with your production name and `adminuser` with your own VM administrator login. The commands use SSH port 22 and the service account `ziapp`. If your server uses a different SSH port, change the firewall, SSH command, known-hosts entry and `SSH_PORT` together. Run commands in order and resolve any error before continuing.
+Run each block on the machine specified. **The commands use the real ZiApp addresses, so you can copy each block as it is:** `invest-staging.zorjd.com` for staging and `invest.zorjd.com` for production. The VM administrator is `root`. The commands use SSH port 22 and the service account `ziapp`. If your server uses a different SSH port, change the firewall, SSH command, known-hosts entry and `SSH_PORT` together. Run commands in order and resolve any error before continuing.
 
 ```text
 Browser ── HTTPS 443 ──→ nginx ──→ staging web ──→ staging API ──→ staging PostgreSQL
@@ -80,16 +80,16 @@ If the plan or repository visibility makes a control unavailable, consult [GitHu
 
 ## 6. Prepare Ubuntu, DNS and Docker
 
-Use an Ubuntu 24.04 or 26.04 LTS x86-64 VM, a stable public address and DNS names you control. Throughout this guide replace `stage.your-domain.tld` with your actual hostname. Keep a separate administrator login and working provider console. Use synthetic test portfolios only on staging.
+Use an Ubuntu 24.04 or 26.04 LTS x86-64 VM, a stable public address and DNS names you control. The addresses are `invest-staging.zorjd.com` and `invest.zorjd.com`. Keep a separate administrator login and working provider console. Use synthetic test portfolios only on staging.
 
 1. Point DNS **A** records for the staging name, the production name and the `www.` form of each to the VM. Publish **AAAA** only if IPv6 also reaches it. Use direct DNS for the initial setup.
 2. Permit inbound TCP **80** and **443** for nginx and allow key-based SSH from your administrators and the deployment runner. GitHub-hosted runners need a route to SSH. If your firewall only allows your office IP, arrange controlled runner access before enabling deployment. Keep database and API ports private. Verify the provider firewall as well as the host. Allow outbound DNS, HTTPS to GitHub, registries and certificate services, and SSH to GitHub for Git fetch.
 3. From **PowerShell on your computer**, check DNS and SSH. Compare the first SSH host fingerprint with the one shown by `sudo ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` in the provider's trusted console. Stop on a mismatch.
 
 ```powershell
-Resolve-DnsName stage.your-domain.tld
-Test-NetConnection stage.your-domain.tld -Port 22
-ssh adminuser@stage.your-domain.tld
+Resolve-DnsName invest-staging.zorjd.com
+Test-NetConnection invest-staging.zorjd.com -Port 22
+ssh root@invest-staging.zorjd.com
 ```
 
 Expect the correct address, `TcpTestSucceeded : True` and a shell on Ubuntu. Verify `hostname`, `whoami` and `uname -m` on the VM. The CPU should show `x86_64`.
@@ -145,7 +145,7 @@ sudo -iu ziapp
 
 The last line opens a shell as the new deployment user. ZiApp lives in `/opt/ziapp`, with one folder for staging and one for production. The home folder `/home/ziapp` holds only personal files such as SSH keys. The [Docker group grants root-level access](https://docs.docker.com/engine/install/linux-postinstall/). Both environments run under this user, so anyone who controls it controls production too. Do not share this login. Use different passwords for staging and production.
 
-**Check** — run `whoami` and `docker info >/dev/null` in the new session. Expect `ziapp` and no Docker error. From a separate computer use `Resolve-DnsName stage.your-domain.tld` in PowerShell. Check the returned address against the VM. Verify the website in step 12.
+**Check** — run `whoami` and `docker info >/dev/null` in the new session. Expect `ziapp` and no Docker error. From a separate computer use `Resolve-DnsName invest-staging.zorjd.com` in PowerShell. Check the returned address against the VM. Verify the website in step 12.
 
 ### Optional: sign in directly as ziapp
 
@@ -171,7 +171,7 @@ Expect `-rw-------` and the owner `ziapp ziapp`.
 3. Keep the current session open and test from a **new PowerShell window**.
 
 ```powershell
-ssh ziapp@stage.your-domain.tld
+ssh ziapp@invest-staging.zorjd.com
 ```
 
 Step 9 adds a separate, restricted key for GitHub Actions to the same file.
@@ -226,10 +226,10 @@ The first time, SSH asks whether to trust `github.com`. Type `yes` only if the f
 1. Open [GitHub → Tokens (classic)](https://github.com/settings/tokens) and choose **Generate new token (classic)**. GHCR does not accept fine-grained tokens.
 2. **Note:** `zi-staging-ghcr`. **Expiration:** pick a date and put a reminder in your calendar.
 3. Tick only `read:packages`, click **Generate token** and copy it. GitHub shows it only once.
-4. On the VM as `ziapp`, run this with your GitHub username. At `Password:` paste the token. Nothing shows while you paste.
+4. On the VM as `ziapp`, run this. At `Password:` paste the token. Nothing shows while you paste.
 
 ```bash
-docker login ghcr.io -u YOUR_GITHUB_NAME
+docker login ghcr.io -u povverster
 ```
 
 **Expected:** `Login Succeeded`. Docker keeps the token in `/home/ziapp/.docker/config.json`. When it expires, create a new one and run `docker login` again.
@@ -256,13 +256,14 @@ print("Passwords are set.")
 PY
 ```
 
-2. Set the address.
+2. Set the address and show the file.
 
 ```bash
-nano /opt/ziapp/staging/staging.env
+sed -i 's/^SITE_DOMAIN=.*/SITE_DOMAIN=invest-staging.zorjd.com/' /opt/ziapp/staging/staging.env
+cat /opt/ziapp/staging/staging.env
 ```
 
-Change only `SITE_DOMAIN`. Write your staging hostname without `https://` and `www.`. Save with **Ctrl+O, Enter, Ctrl+X**. Copy the two passwords to your password manager. Do not change them after the first deployment: the database keeps the first ones.
+Copy the two passwords to your password manager. Never paste this output into a chat or a ticket. Do not change them after the first deployment: the database keeps the first ones.
 
 3. Check the file.
 
@@ -310,11 +311,11 @@ EOF
 fi
 ```
 
-3. Fill in the four values and create the port 80 file. Keep this terminal open for the next steps.
+3. Create the port 80 file. Keep this terminal open for the next steps.
 
 ```bash
 environment=staging
-site=stage.your-domain.tld
+site=invest-staging.zorjd.com
 port=8081
 examples=/opt/ziapp/staging/deploy/nginx
 
@@ -386,14 +387,12 @@ ssh -i ~/zi-staging-actions -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHost
 
 ### 9.3 Print the values for GitHub
 
-Put your staging hostname in the first line:
-
 ```bash
-SSH_HOST=stage.your-domain.tld
+SSH_HOST=invest-staging.zorjd.com
 echo "$SSH_HOST $(cut -d' ' -f1,2 /etc/ssh/ssh_host_ed25519_key.pub)"
 ```
 
-**Expected:** one line, `stage.your-domain.tld ssh-ed25519 AAAA…`. This is `SSH_KNOWN_HOSTS` in the next step. If SSH uses another port, for example 2222, write the name as `[stage.your-domain.tld]:2222`.
+**Expected:** one line, `invest-staging.zorjd.com ssh-ed25519 AAAA…`. This is `SSH_KNOWN_HOSTS` in the next step. If SSH uses another port, for example 2222, write the name as `[invest-staging.zorjd.com]:2222`.
 
 ## 10. Configure GitHub environments and secrets
 
@@ -419,7 +418,7 @@ Click **Add environment secret** once for each row:
 | Name | Value |
 | --- | --- |
 | `SOURCE_READ_TOKEN` | The token from 10.1 |
-| `SSH_HOST` | Your staging hostname, the same as in 9.3 |
+| `SSH_HOST` | `invest-staging.zorjd.com` |
 | `SSH_USER` | `ziapp` |
 | `SSH_KNOWN_HOSTS` | The whole line from 9.3 |
 | `SSH_PRIVATE_KEY` | On the VM run `cat ~/zi-staging-actions`. Copy **all** lines, from `-----BEGIN` to `KEY-----` at the end |
@@ -447,7 +446,7 @@ rm ~/zi-staging-actions ~/zi-staging-actions.pub
 
 GitHub finds the newest tested versions by itself. The VM then downloads the images, starts the database, saves a backup, updates the database and starts ZiApp.
 
-**Expected:** the job is green. The last step ends with `Verified https://stage.your-domain.tld and recorded current.json`.
+**Expected:** the job is green. The last step ends with `Verified https://invest-staging.zorjd.com and recorded current.json`.
 
 **If it fails:** open the red step and read its last lines.
 
@@ -464,13 +463,20 @@ GitHub finds the newest tested versions by itself. The VM then downloads the ima
 From **PowerShell on your computer** run these two checks.
 
 ```powershell
-(Invoke-WebRequest https://stage.your-domain.tld/health).Content
-(Invoke-WebRequest https://stage.your-domain.tld/portfolios).StatusCode
+(Invoke-WebRequest https://invest-staging.zorjd.com/health).Content
+(Invoke-WebRequest https://invest-staging.zorjd.com/portfolios).StatusCode
 ```
 
 Expect `Healthy` and `200`. Open the website in a browser and verify the certificate.
 
-1. In the **VM shell as ziapp**, run `cd /opt/ziapp/staging/deploy`, then create the first administrator with your own email and name: `bash scripts/create-user.sh staging you@example.com "Your Name" --admin`. Choose a password from your password manager. See [Create a user](03-operations.md#create-a-user) for the messages.
+1. In the **VM shell as ziapp**, create the first administrator. The command asks for your email, name and a new password. Save the password in your password manager.
+
+```bash
+cd /opt/ziapp/staging/deploy
+read -rp "Email: " email && read -rp "Name: " name && bash scripts/create-user.sh staging "$email" "$name" --admin
+```
+
+   See [Create a user](03-operations.md#create-a-user) for the messages.
 2. Sign in on the website with that account. Confirm **Create account** is in the menu and **Portfolios** is not. Administrator accounts have no portfolios.
 3. Use **Create account** to give a tester their own login with the **User** role. In a private browser window sign in as that user. Confirm the portfolio page opens after a refresh. Verify the tester cannot create users or see another user's portfolios.
 4. Use the [account-to-report checks](https://github.com/povverster/zi-app-web/blob/main/docs/release-checks.md) as a manual test with fictional data. Never direct a disposable automated harness at the shared site.
@@ -541,18 +547,60 @@ install -m 700 deploy/scripts/promote.sh /opt/ziapp/production/promote.sh
 test -f production.env || install -m 600 deploy/production.env.example production.env
 ```
 
-Now create the settings as in [step 8](#create-the-settings), but replace `staging` with `production` in the paths and file names of the commands, and enter your production hostname. The passwords are new ones. Never copy them from staging.
+Create the settings with two new passwords. Never copy them from staging.
 
-Then repeat [Configure nginx and HTTPS](#configure-nginx-and-https) from point 3 as the **VM administrator** with these values:
+```bash
+python3 - /opt/ziapp/production/production.env <<'PY'
+import secrets, sys
+from pathlib import Path
+path = Path(sys.argv[1])
+lines = path.read_text().splitlines()
+for i, line in enumerate(lines):
+    if line in ("DB_ADMIN_PASSWORD=", "DB_APP_PASSWORD="):
+        lines[i] = line + secrets.token_hex(32)
+path.write_text("\n".join(lines) + "\n")
+print("Passwords are set.")
+PY
+sed -i 's/^SITE_DOMAIN=.*/SITE_DOMAIN=invest.zorjd.com/' /opt/ziapp/production/production.env
+cat /opt/ziapp/production/production.env
+```
+
+Copy the two passwords to your password manager.
+
+Now set up nginx as the **VM administrator**. Create the port 80 file:
 
 ```bash
 environment=production
-site=invest.your-domain.tld
+site=invest.zorjd.com
 port=8082
 examples=/opt/ziapp/production/deploy/nginx
+
+fill() {
+  sudo sed -e "s/__ENVIRONMENT__/$environment/g" -e "s/__SITE_DOMAIN__/$site/g" \
+    -e "s/__WEB_PORT__/$port/g" "$examples/$1" | sudo tee "/etc/nginx/sites-available/$2" >/dev/null
+  sudo ln -sfn "/etc/nginx/sites-available/$2" "/etc/nginx/sites-enabled/$2"
+}
+
+fill site-http.conf.example "ziapp-$environment-http.conf"
+sudo nginx -t && sudo systemctl reload nginx
 ```
 
-Expect `502` again at the end.
+Request the certificate in the same terminal:
+
+```bash
+sudo certbot certonly --webroot -w /var/www/html -d "$site" -d "www.$site" \
+  --deploy-hook "systemctl reload nginx"
+```
+
+After `Successfully received certificate`, create the HTTPS file:
+
+```bash
+fill site-https.conf.example "ziapp-$environment-https.conf"
+sudo nginx -t && sudo systemctl reload nginx
+curl -sS -o /dev/null -w '%{http_code}\n' "https://$site/health"
+```
+
+**Expected:** `502`, because production is not running yet.
 
 ### Release to production
 
@@ -564,12 +612,17 @@ bash /opt/ziapp/production/promote.sh
 
 It shows the release from staging and the one in production, and asks you to type `production`. On an API change it stops the production API, saves a verified backup and updates the database before starting the new version. Expect `Verified https://…` at the end. If it fails, do not repeat it blindly. Follow [find the problem](03-operations.md#find-the-problem).
 
-Create the administrator and then a separate account for your own portfolios:
+Create the administrator:
 
 ```bash
 cd /opt/ziapp/production/deploy
-bash scripts/create-user.sh production admin@your-domain.tld "Your Name" --admin
-bash scripts/create-user.sh production you@your-domain.tld "Your Name"
+read -rp "Administrator email: " email && read -rp "Name: " name && bash scripts/create-user.sh production "$email" "$name" --admin
+```
+
+Then create a separate account, with a different email, for your own portfolios:
+
+```bash
+read -rp "Your email: " email && read -rp "Name: " name && bash scripts/create-user.sh production "$email" "$name"
 ```
 
 ### Set up backups before entering real data
@@ -594,11 +647,11 @@ The next day, check that `/opt/ziapp/production/backup.log` ends with `Verified 
 3. Copy backups off the VM regularly. If the VM is lost, backups stored only on it are lost too. From **PowerShell on your computer**, into a private folder outside Git and shared drives:
 
 ```powershell
-scp -r adminuser@invest.your-domain.tld:/opt/ziapp/production/backups D:\private\ziapp-backups
+scp -r root@invest.zorjd.com:/opt/ziapp/production/backups D:\private\ziapp-backups
 ```
 
-The administrator login must be able to read that folder. If you [added your key to `ziapp`](#optional-sign-in-directly-as-ziapp), you can use `ziapp` instead of `adminuser`. The archives contain your real data and are not encrypted.
+The archives contain your real data and are not encrypted.
 
 4. Practice a restore from a copy on [a separate machine](06-backup-and-restore.md#4-prepare-a-separate-recovery-vm).
 
-**Check** — `https://invest.your-domain.tld/health` shows `Healthy`. A staging account cannot sign in to production. A restore from an off-VM copy has worked. Now you can enter real data.
+**Check** — `https://invest.zorjd.com/health` shows `Healthy`. A staging account cannot sign in to production. A restore from an off-VM copy has worked. Now you can enter real data.
