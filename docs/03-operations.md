@@ -97,7 +97,7 @@ Add `--admin` for a super administrator. Administrators have no portfolios, so c
 | No CI, stale commit, cancelled run or missing artifact | Wait for any newer runs. Check all three tips, including the unchanged app and read token. Follow the retry steps below. |
 | SSH timeout or key rejected | Check the host, port, runner firewall access, service username, private key line breaks, authorized key prefix and file permissions. A changed host key needs independent verification at the provider console. Never bypass host checking. |
 | Dirty checkout or stale deployment files | Inspect `git -C deploy status` and the requested revision. Preserve local work and resolve it with the maintainer. Keep settings outside the repo. Check the read-only GitHub deploy key and installed receiver version. |
-| Image pull denied | As `ziapp` renew the GHCR login and confirm the package reader can download both private packages. |
+| Image pull denied | Check on GitHub whether both packages are public. Public images need no login. If `docker pull` still fails, run `docker logout ghcr.io` to remove an expired token. For private images [create a new token](02-ci-cd-setup-step-by-step.md#only-for-private-images-create-a-token). |
 | DB initialization or backup failure | Check disk space, PostgreSQL status and the two original database credentials. Stop retries until the cause is known. A failed backup can leave the API stopped. |
 | nginx shows 502 | nginx works and ZiApp does not answer. Check the containers of that environment and that `WEB_PORT` matches the port in the nginx site. |
 | Page loads but sign-in returns 429 | Too many attempts from one address. Wait a minute. |

@@ -20,6 +20,7 @@ Planned work and development instructions are in [AGENTS.md](AGENTS.md).
 - **Breaking:** nginx on the host now handles HTTPS. The web container listens only on a loopback port and needs a web image that supports `TRUSTED_PROXY`. `compose.staging.yml` is now `compose.yml`. In `staging.env`, rename `STAGING_DOMAIN` to `SITE_DOMAIN` and add `ZIAPP_ENVIRONMENT`, `WEB_PORT` and `EDGE_PREFIX` from the example. Reinstall `receive.sh`.
 - The setup guide supports Ubuntu 26.04 and a VM that already hosts other sites.
 - The setup guide explains how to sign in directly as `ziapp` with a personal SSH key, separate from the restricted GitHub Actions key.
+- The setup guide lists each step for downloading the images. Public images need no GitHub token. The token steps are now a separate section for private images.
 - The setup and operations guides use a separate user account for portfolios, because super administrators no longer have them.
 
 ### Security
