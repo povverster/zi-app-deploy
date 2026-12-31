@@ -28,6 +28,7 @@ Planned work and development instructions are in [AGENTS.md](AGENTS.md).
 - The setup and operations guides use a separate user account for portfolios, because super administrators no longer have them.
 - Step 12 of the setup guide uses the new **Accounts** menu name.
 - Added [steps for updating the VM](docs/03-operations.md#update-the-vm-after-a-change-on-github) after a change on GitHub, including the separate `receive.sh` copy.
+- Steps 2, 11 and 14 of the setup guide say that `AUTO_STAGING_ENABLED` must be a repository variable, not an environment variable, and what to do if it is missing.
 
 ### Fixed
 
