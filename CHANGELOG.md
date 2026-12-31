@@ -26,6 +26,7 @@ Planned work and development instructions are in [AGENTS.md](AGENTS.md).
 - The setup guide explains how to sign in directly as `ziapp` with a personal SSH key, separate from the restricted GitHub Actions key.
 - Steps 7–11 of the setup guide are shorter and say where to work, what to run and what to expect. You no longer download images or copy digests by hand: the first deployment does it. Public images need no GitHub token. The dispatch tokens moved to step 14, where they are first used.
 - The setup and operations guides use a separate user account for portfolios, because super administrators no longer have them.
+- Step 12 of the setup guide uses the new **Accounts** menu name.
 
 ### Security
 
