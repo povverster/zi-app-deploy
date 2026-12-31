@@ -25,7 +25,7 @@ Staging and production run on the same VM. The tables use staging names. For pro
 | GitHub Actions | Application build logs and release evidence | Rebuild via CI. Never edit the release artifact. |
 | GitHub staging environments | Two dispatch tokens, a source reader and restricted SSH settings split across three repos | Rotate in the owning repository and verify a new run. |
 | `/opt/ziapp/staging/deploy` | Deployment Git checkout | A reviewed deployment advances the clean checkout to a specific commit. |
-| `/opt/ziapp/staging/receive.sh` | Installed SSH receiver | Reinstall manually after review while idle. See [operations](03-operations.md#pause-recover-and-roll-back). |
+| `/opt/ziapp/staging/receive.sh` | Installed SSH receiver | Update it by hand. See [the steps](03-operations.md#update-the-vm-after-a-change-on-github). |
 | `/opt/ziapp/staging/staging.env` | Hostname and database settings | Edit privately as `ziapp`. Mode `600`. Never overwrite with the template. |
 | `/opt/ziapp/staging/backups` | Default database backup folders | Maintain private off-host copies. Check restore and retention separately. |
 | `/opt/ziapp/staging/current.json`, `previous.json`, `candidate.json` | Last verified release, preceding distinct release and pending attempt | Compare with running containers after failure. Never edit to force a rollback. |

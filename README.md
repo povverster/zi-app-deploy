@@ -28,6 +28,7 @@ This repository assembles the API, web app and a private PostgreSQL database on 
 | Start PostgreSQL on my computer and apply migrations | [Local database tutorial](https://github.com/povverster/zi-app-db#start-local-postgresql) |
 | Move an existing version 18 data volume to 19 | [PostgreSQL upgrade](https://github.com/povverster/zi-app-db/blob/main/docs/04-postgresql-upgrade.md) |
 | Look up server paths, credentials and network settings | [Ubuntu reference](docs/02-ubuntu-staging.md) |
+| Update the server after a change on GitHub | [Update the VM](docs/03-operations.md#update-the-vm-after-a-change-on-github) |
 | Test the full stack locally or diagnose a failed release | [Checks, troubleshooting and recovery](docs/03-operations.md) |
 | Take a backup, verify it or rehearse recovery | [Staging backup and restore](docs/06-backup-and-restore.md) |
 | Review a dependency change | [Maintenance checklist](docs/05-dependency-updates.md) |

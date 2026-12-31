@@ -19,11 +19,11 @@ def main():
     save.add_argument("environment", choices=ENVIRONMENTS)
     save.add_argument("--destination", type=Path)
     save.add_argument("--keep", type=int)
-    load = commands.add_parser("restore")
-    load.add_argument("environment", choices=ENVIRONMENTS)
-    load.add_argument("folder", type=Path)
-    load.add_argument("--confirm-restore", action="store_true",
-                      help="Apply the verified archive to a fresh isolated database")
+    recover = commands.add_parser("restore")
+    recover.add_argument("environment", choices=ENVIRONMENTS)
+    recover.add_argument("folder", type=Path)
+    recover.add_argument("--confirm-restore", action="store_true",
+                         help="Apply the verified archive to a fresh isolated database")
     args = parser.parse_args()
     checkout = Path(__file__).resolve().parents[1]
     root = checkout.parent
