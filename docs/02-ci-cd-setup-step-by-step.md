@@ -94,6 +94,14 @@ ssh root@invest-staging.zorjd.com
 
 Expect the correct address, `TcpTestSucceeded : True` and a shell on Ubuntu. Verify `hostname`, `whoami` and `uname -m` on the VM. The CPU should show `x86_64`.
 
+Check that the processor can run .NET 11:
+
+```bash
+/lib64/ld-linux-x86-64.so.2 --help | grep x86-64-v2
+```
+
+**Expected:** `x86-64-v2 (supported, searched)`. **If `supported` is missing**, ask your VPS provider for a CPU type with SSSE3, SSE4.1, SSE4.2 and POPCNT. This usually needs a reboot. ZiApp does not start without it.
+
 ### Install Docker and create the service account
 
 As your normal **VM administrator**, install updates, reboot if required, and verify a second key-based administrator session before changing SSH policy. On an Ubuntu 24.04 or 26.04 amd64 machine with no Docker packages, use the [Docker Ubuntu repository instructions](https://docs.docker.com/engine/install/ubuntu/) below. If you already have Docker, check the installed versions and use the official upgrade instructions instead of replacing a working installation. Use the Compose plugin supporting `up --wait`.
@@ -456,6 +464,7 @@ GitHub finds the newest tested versions by itself. The VM then downloads the ima
 | `wait for the latest main CI to pass` | Wait for the green run in the named repository, then start again. |
 | `no valid artifacts found` or a missing artifact | The build is older than 90 days. [Refresh it](03-operations.md#retry-safely). |
 | `Permission denied (publickey)` or `Host key verification failed` | Check `SSH_PRIVATE_KEY` or `SSH_KNOWN_HOSTS` from step 10. |
+| `The current CPU is missing one or more of the following instruction sets` | Ask your VPS provider for a newer CPU type, as described in [step 6](#6-prepare-ubuntu-dns-and-docker). |
 | `denied` or `unauthorized` during the image download | Your images are private. [Create the token](#only-for-private-images-create-a-token). |
 | Anything else | Use the [symptom table](03-operations.md#find-the-problem) before you try again. |
 
