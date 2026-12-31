@@ -44,7 +44,7 @@ Open the four repositories in separate browser tabs. In each one confirm **Code 
 
 1. In **all four** tabs open **Settings → Actions → General**. Allow Actions and the GitHub-owned actions used in the checked-in workflows. If an organization policy blocks a required action, have the administrator review the pinned action. Do not grant unrestricted permissions to resolve an unrelated error.
 2. Under **Workflow permissions** keep the default token read-only and save. API and web explicitly request package write access for the publish job. Verify that the owner allows container package creation. Check the billing and artifact storage limits for the account.
-3. In **deploy, API and web only**, go to **Settings → Secrets and variables → Actions → Variables → New repository variable**. Enter the name `AUTO_STAGING_ENABLED` and the value `false`, then save. For an existing variable use its edit button. Verify the value in the list. Use lowercase text with no quotes. A missing variable also keeps automatic staging off.
+3. In **deploy, API and web only**, go to **Settings → Secrets and variables → Actions → Variables**. The page has two sections. Use the lower one, **Repository variables**, and click the green **New repository variable**. Enter the name `AUTO_STAGING_ENABLED` and the value `false`, then save. **It must be a repository variable.** An environment variable does not work here. For an existing variable use its edit button. Verify the value in the list. Use lowercase text with no quotes. A missing variable also keeps automatic staging off.
 4. Leave the database repo without this switch or deployment credentials. Never put a private key in **Variables**. GitHub supplies [the workflow token](https://docs.github.com/en/actions/security-for-github-actions/security-guides/automatic-token-authentication) automatically.
 
 **Check** — Actions is available in each repository. The three switches stay off while you prepare access and verify the release candidates.
@@ -448,7 +448,7 @@ rm ~/zi-staging-actions ~/zi-staging-actions.pub
 
 **Where:** GitHub.
 
-1. Open [zi-app-deploy → Settings → Secrets and variables → Actions → Variables](https://github.com/povverster/zi-app-deploy/settings/variables/actions). Set `AUTO_STAGING_ENABLED` to `true`. If it is missing, click **New repository variable**. Leave it `false` in the API and web repositories for now.
+1. Open [zi-app-deploy → Settings → Secrets and variables → Actions → Variables](https://github.com/povverster/zi-app-deploy/settings/variables/actions). Under **Repository variables** set `AUTO_STAGING_ENABLED` to `true`. If it is missing, click the green **New repository variable**. Leave it `false` or missing in the API and web repositories for now. Step 14 turns it on there.
 2. Open **Actions** in `zi-app-deploy`, `zi-app-api` and `zi-app-web`. The newest run on `main` must be green in all three. Do not merge anything until the deployment ends.
 3. Open [zi-app-deploy → Actions → Deploy staging](https://github.com/povverster/zi-app-deploy/actions/workflows/staging.yml). Click **Run workflow**, keep `main` and click the green **Run workflow**.
 4. Open the new run and click **deploy**.
@@ -510,7 +510,9 @@ Until now you started deployments by hand. These steps let a merge in the API or
 
 1. Open [Fine-grained tokens → Generate new token](https://github.com/settings/personal-access-tokens/new). Create two tokens, `zi-api-dispatch` and `zi-web-dispatch`. For both choose **Only select repositories** → `zi-app-deploy`, and the permission **Actions: Read and write**. Put a reminder for the expiry date in your calendar.
 2. In **zi-app-api → Settings → Environments → staging** add the environment secret `DEPLOY_DISPATCH_TOKEN` with the first token. Do the same in **zi-app-web** with the second token. If the environment is missing, create it as in step 10.2.
-3. In **zi-app-api** and **zi-app-web**, open **Settings → Secrets and variables → Actions → Variables** and set `AUTO_STAGING_ENABLED` to `true`.
+3. Open the variables of [zi-app-api](https://github.com/povverster/zi-app-api/settings/variables/actions) and [zi-app-web](https://github.com/povverster/zi-app-web/settings/variables/actions). In each one, under **Repository variables**, change `AUTO_STAGING_ENABLED` to `true`. If it is missing, click the green **New repository variable**, enter that name and the value `true`, and click **Add variable**.
+
+   **It must be a repository variable, not an environment variable.** Do not click **Manage environment variables**. GitHub reads this switch before it opens the `staging` environment, so a variable saved there is ignored.
 
 Keep the deploy switch on. Resume merges. To check that a change reached the VM, see [Update the VM after a change on GitHub](03-operations.md#update-the-vm-after-a-change-on-github). Test one repository at a time with small, reviewed changes using the [team workflow](01-team-workflow.md).
 
