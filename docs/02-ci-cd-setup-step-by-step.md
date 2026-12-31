@@ -481,10 +481,10 @@ Expect `Healthy` and `200`. Open the website in a browser and verify the certifi
 
 1. In the **VM shell as ziapp**, create the first administrator. The command asks for your email, name and a new password. Save the password in your password manager.
 
-```bash
-cd /opt/ziapp/staging/deploy
-read -rp "Email: " email && read -rp "Name: " name && bash scripts/create-user.sh staging "$email" "$name" --admin
-```
+   ```bash
+   cd /opt/ziapp/staging/deploy
+   read -rp "Email: " email && read -rp "Name: " name && bash scripts/create-user.sh staging "$email" "$name" --admin
+   ```
 
    See [Create a user](03-operations.md#create-a-user) for the messages.
 2. Sign in on the website with that account. Confirm **Accounts** is in the menu and **Portfolios** is not. Administrator accounts have no portfolios.
@@ -512,7 +512,7 @@ Until now you started deployments by hand. These steps let a merge in the API or
 2. In **zi-app-api → Settings → Environments → staging** add the environment secret `DEPLOY_DISPATCH_TOKEN` with the first token. Do the same in **zi-app-web** with the second token. If the environment is missing, create it as in step 10.2.
 3. In **zi-app-api** and **zi-app-web**, open **Settings → Secrets and variables → Actions → Variables** and set `AUTO_STAGING_ENABLED` to `true`.
 
-Keep the deploy switch on. Resume merges. Test one repository at a time with small, reviewed changes using the [team workflow](01-team-workflow.md).
+Keep the deploy switch on. Resume merges. To check that a change reached the VM, see [Update the VM after a change on GitHub](03-operations.md#update-the-vm-after-a-change-on-github). Test one repository at a time with small, reviewed changes using the [team workflow](01-team-workflow.md).
 
 | Test | What to follow in GitHub | What to verify |
 | --- | --- | --- |

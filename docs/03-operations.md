@@ -43,6 +43,38 @@ This runs without GitHub credentials. Separately run the web [account-to-report 
 
 The VM stores these records under `/opt/ziapp/staging` with `deploy/`, `staging.env`, `receive.sh` and `backups/`. Only `deploy/` is a Git checkout. PostgreSQL and authentication keys have separate persistent Docker volumes. Keep the VM disk, snapshots, backups and keys private.
 
+## Update the VM after a change on GitHub
+
+You do not need `git pull`. A deployment updates the files itself. This is what happens to each item in `/opt/ziapp/staging`:
+
+| Item | After a change on GitHub |
+| --- | --- |
+| `deploy` | Updated by every deployment. Do not edit files in it |
+| `receive.sh` | A separate copy. Update it with step 3 |
+| `staging.env` | Your settings. Never overwritten. Change it only if the [changelog](../CHANGELOG.md) says so |
+| `backups`, `current.json`, `previous.json`, `deploy.lock` | Created on the VM. Leave them alone |
+
+1. **GitHub:** merge the pull request. Open [Deploy staging](https://github.com/povverster/zi-app-deploy/actions/workflows/staging.yml) and wait for a new green run. If none starts, click **Run workflow**, keep `main` and click the green **Run workflow**.
+2. **VM, as `ziapp`:** check that the change arrived.
+
+```bash
+git -C /opt/ziapp/staging/deploy log -1 --oneline
+```
+
+**Expected:** the same commit as the newest one on [main](https://github.com/povverster/zi-app-deploy/commits/main).
+
+3. **VM, as `ziapp`:** update `receive.sh`. This changes nothing if the copy is already current. If the file changed on GitHub, read that change first.
+
+```bash
+cd /opt/ziapp/staging
+cmp -s deploy/scripts/receive.sh receive.sh || flock -n deploy.lock install -m 700 deploy/scripts/receive.sh receive.sh
+cmp deploy/scripts/receive.sh receive.sh && echo "receive.sh is up to date"
+```
+
+**Expected:** `receive.sh is up to date`. If you see a `cmp` message instead, a deployment is probably running. Wait for it to finish and run the block again.
+
+If files in `nginx` changed, repeat [the nginx steps](02-ci-cd-setup-step-by-step.md#configure-nginx-and-https). Production changes only when you [promote a release](02-ci-cd-setup-step-by-step.md#17-add-production).
+
 ## Check the site
 
 - From outside the VM, visit `https://invest-staging.zorjd.com/health`. Expect `Healthy` and a valid certificate. Refresh `/portfolios` directly. The page should load without a web-server 404.
@@ -76,7 +108,7 @@ cd /opt/ziapp/staging/deploy
 bash scripts/create-user.sh staging someone@example.com "Display Name"
 ```
 
-Add `--admin` for a super administrator. Administrators have no portfolios, so create a second account without `--admin` for your own investments. Each account needs its own email address. Add `--language Ukrainian` or `--language Russian` for another language. The script asks for the password twice without showing it. Never put the password in the command. ZiApp sends no email, so pass the password on privately. Users cannot change it themselves yet.
+Add `--admin` for a super administrator. Administrators have no portfolios, so create a second account without `--admin` for your own investments. Each account needs its own email address. Add `--language Ukrainian` or `--language Russian` for another language. The script asks for the password twice without showing it. Never put the password in the command. ZiApp sends no email, so pass the password on privately. The person can change it under **My account**.
 
 | Message | Meaning |
 | --- | --- |
@@ -117,7 +149,7 @@ Add `--admin` for a super administrator. Administrators have no portfolios, so c
 - **Code-only regression** — if the old behavior works with the current schema, use **Revert** on the merged PR to create a new PR. Review and merge it normally. With merges paused elsewhere, re-enable deploy and run a new deployment after CI passes. Verify the site before enabling both app switches. This builds a new reviewed package. Editing `current.json` cannot roll back the site.
 - **Database problem** — keep other writers stopped. Have the database maintainer compare the schema and `__EFMigrationsHistory` with the migration files in the API repo. Prefer a tested forward fix. If data recovery is required, first restore a known good archive into a separate isolated database with matching PostgreSQL and roles. Verify migrations, accounts, ownership and report totals. Document which changes would be lost and obtain approval for the target and cutover before replacing any data. Preserve the original database. Never use `down -v` on staging.
 - **Backup limits** — see the [manual backup, retention and isolated restore guide](06-backup-and-restore.md). Automatic backups precede API migrations only. A later attempt can capture a partially migrated state. Identify the last known good archive by time and release. Keep encrypted copies off the VM and rehearse recovery.
-- **Credential or receiver change** — pause deployments, replace the affected credential, verify the new connection, revoke the old access and record its expiry. If a key leaked, revoke it immediately. To refresh the installed receiver after a reviewed change, verify the checkout matches the reviewed commit, then as `ziapp` run `install -m 700 /opt/ziapp/staging/deploy/scripts/receive.sh /opt/ziapp/staging/receive.sh` while idle. Restore the switches in the order in the [setup guide](02-ci-cd-setup-step-by-step.md).
+- **Credential or receiver change** — pause deployments, replace the affected credential, verify the new connection, revoke the old access and record its expiry. If a key leaked, revoke it immediately. To refresh the installed receiver after a reviewed change, follow [these steps](#update-the-vm-after-a-change-on-github). Restore the switches in the order in the [setup guide](02-ci-cd-setup-step-by-step.md).
 
 ## Production
 
