@@ -154,7 +154,7 @@ Add `--admin` for an administrator. Administrators have no portfolios, so create
 
 ## Production
 
-GitHub never deploys production. As `ziapp`, run `bash /opt/ziapp/production/promote.sh` to release what staging last verified. See [step 17](02-ci-cd-setup-step-by-step.md#17-add-production).
+GitHub never deploys production. As `ziapp`, run `bash /opt/ziapp/production/promote.sh` to release what staging last verified. See [Update production](02-ci-cd-setup-step-by-step.md#18-update-production).
 
 - For the checks above, replace `staging` with `production` in folder, project and script arguments.
 - Before a release, test the change on staging and make sure a recent off-VM backup exists.

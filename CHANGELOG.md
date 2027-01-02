@@ -11,6 +11,7 @@ Planned work and development instructions are in [AGENTS.md](AGENTS.md).
 
 ### Added
 
+- The setup guide has its own step for [updating production](docs/02-ci-cd-setup-step-by-step.md#18-update-production).
 - The [network checklist](docs/02-ubuntu-staging.md#network-checklist) names both outside services that the API calls: `bank.gov.ua` and, since API 1.2.0, `tradernet.com` for closing prices. No setting changes.
 - Added a separate production environment on the same VM, with its own database, passwords, keys, network and backups. `promote.sh` deploys the release that staging last verified, only after the operator confirms it.
 - Added nginx site examples, so ZiApp can share a VM with other websites. They add a sign-in limit per visitor and keep both sites out of search results.
