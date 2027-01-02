@@ -1,3 +1,4 @@
+import io
 import json
 import subprocess
 import tempfile
@@ -59,8 +60,84 @@ class ReleaseChecks(unittest.TestCase):
             with self.assertRaises(ValueError):
                 deploy.validate_release({**PAYLOAD, **change}, SHA)
 
+    def wait(self, *rounds, heads=None):
+        """Every round has the status of the three runs, None without a run, or an error."""
+        answers = iter(rounds)
+        current = {}
+
+        def latest(service, sha):
+            if service == "deploy":
+                current["round"] = next(answers)
+            if isinstance(current["round"], Exception):
+                raise current["round"]
+            status = current["round"][release.SERVICES.index(service)]
+            return status and {**RUN, "status": status}
+
+        clock = {"now": 0}
+        pause = lambda seconds: clock.update(now=clock["now"] + seconds)
+        with patch.dict("os.environ", GITHUB_SHA=SHA), patch("release.latest_run", latest), \
+                patch("release.head", side_effect=heads or (lambda service: SHA)), \
+                patch("release.time.monotonic", lambda: clock["now"]), \
+                patch("release.time.sleep", side_effect=pause), patch("sys.stderr", io.StringIO()) as log:
+            result = release.tested_heads()
+        return result, clock["now"], log.getvalue(), list(answers)
+
+    def test_finished_tests_need_no_waiting(self):
+        result, waited, log, _ = self.wait(["completed"] * 3)
+        self.assertEqual((result, waited, log), ({s: SHA for s in release.SERVICES}, 0, ""))
+
+    def test_waits_for_the_tests_of_the_other_app(self):
+        _, waited, log, left = self.wait(["completed", "completed", None], ["completed", "completed", "queued"],
+                                         ["completed", "completed", "in_progress"], ["completed"] * 3)
+        self.assertEqual((waited, left), (3 * release.BETWEEN_CHECKS, []))
+        self.assertEqual(log, "Waiting for the main CI of: web\n" * 3)
+
+    def test_takes_over_a_merge_that_arrives_while_waiting(self):
+        new = "b" * 40
+        result, _, _, _ = self.wait(["completed", "in_progress", "completed"], ["completed"] * 3,
+                                    heads=[SHA, SHA, SHA, SHA, new, SHA])
+        self.assertEqual(result, {"deploy": SHA, "api": new, "web": SHA})
+
+    def test_a_deploy_merge_while_waiting_needs_a_fresh_deployment(self):
+        with self.assertRaisesRegex(ValueError, "Deploy changed"):
+            self.wait(["completed", "in_progress", "completed"], heads=[SHA, SHA, SHA, "b" * 40, SHA, SHA])
+
+    def test_waiting_ends_and_the_check_still_refuses(self):
+        _, waited, _, _ = self.wait(*[["completed", "in_progress", "completed"]] * 200)
+        self.assertEqual(waited, release.WAIT_MINUTES * 60)
+        for status in ("in_progress", "queued"):
+            with self.assertRaisesRegex(ValueError, "wait for the latest main CI"):
+                release.validate("api", SHA, [PULL], {**RUN, "status": status, "conclusion": None})
+
+    def test_only_a_first_failed_answer_stops_the_deployment(self):
+        failed = subprocess.CalledProcessError(1, "gh")
+        with self.assertRaises(subprocess.CalledProcessError):
+            self.wait(failed, ["completed"] * 3)
+        with patch("release.head", side_effect=failed), self.assertRaises(subprocess.CalledProcessError):
+            release.tested_heads()
+        _, waited, log, _ = self.wait(["completed", "completed", "in_progress"], failed, ["completed"] * 3)
+        self.assertEqual(waited, 2 * release.BETWEEN_CHECKS)
+        self.assertIn("an answer from GitHub", log)
+
+    def test_failed_tests_stop_the_deployment_without_waiting(self):
+        def answer(service, path):
+            repo = {"full_name": release.repository(service)}
+            if path.endswith("/pulls"):
+                return [{**PULL, "base": {"ref": "main", "repo": repo}}]
+            result = "failure" if service == "web" else "success"
+            return {"workflow_runs": [{**RUN, "repository": repo, "head_repository": repo, "conclusion": result}]}
+
+        with patch.dict("os.environ", GITHUB_SHA=SHA), patch("release.head", return_value=SHA), \
+                patch("release.api", side_effect=answer), patch("release.gh"), patch("release.verify_artifact"), \
+                patch("release.Path.read_bytes", return_value=b"{}"), patch("release.time.sleep") as sleep, \
+                patch("sys.stderr", io.StringIO()), \
+                self.assertRaisesRegex(ValueError, "zi-app-web: wait for the latest main CI"):
+            release.main()
+        sleep.assert_not_called()
+
     def test_intervening_merge_aborts_dispatch(self):
         with patch.dict("os.environ", GITHUB_SHA=SHA), patch("release.select", return_value=SHA), \
+                patch("release.latest_run", return_value=RUN), \
                 patch("release.head", side_effect=[SHA, SHA, SHA, SHA, "b"*40]):
             with self.assertRaisesRegex(ValueError, "merge intervened"):
                 release.main()

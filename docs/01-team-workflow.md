@@ -98,4 +98,4 @@ git push -u origin docs/pvr-20261212-clarify-portfolio-help
 3. Open the team's staging URL, sign in with a staging account and try what changed. For the spelling example, check the text at desktop and phone widths. For a docs-only change, check the merged page on GitHub. If anything fails, share the run link, commit and exact symptom with the team. Keep sensitive logs private.
 4. After the merge, use `git switch main` and `git pull --ff-only` to refresh your checkout. Start the next task with a new branch.
 
-Two merges close together can replace a waiting run or leave it waiting for the other repo's checks. Verify the newest run and the three commit IDs in its log. See [operations](03-operations.md) if the latest one is still red.
+You can merge the API and the web app one right after the other. The first deployment then waits for the tests of the second app and brings both to staging. **Request staging** stays yellow for that time. Verify the newest run and the three commit IDs in its log. See [operations](03-operations.md) if the latest one is still red.
