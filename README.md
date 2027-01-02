@@ -61,6 +61,8 @@ Branch → pull request → required checks and review → merge into main
     Operator runs promote.sh → the same release goes to production
 ```
 
+To release to production, follow [Update production](docs/02-ci-cd-setup-step-by-step.md#18-update-production).
+
 Staging and production use the same [Compose file](compose.yml) with separate settings, networks and volumes. It pulls the two built application images. It never connects to a coworker's database or needs the DB repository on the server. Only web publishes a port, on the VM's loopback address. nginx on the host handles public HTTPS using the [site examples](nginx). The API and PostgreSQL communicate on the private Compose network. Deployment requires verified merged commits and a successful build on each release repository. The [workflow](.github/workflows/staging.yml) accepts no arbitrary image name or remote command.
 
 ## Test without a server

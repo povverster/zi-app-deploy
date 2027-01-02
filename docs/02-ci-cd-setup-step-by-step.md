@@ -26,6 +26,7 @@ Ubuntu ── outbound ──→ GitHub for deploy files and GHCR for web and AP
 | [11–13](#11-run-the-first-deployment) | GitHub, browser and VM | HTTPS site, working accounts and a verified backup |
 | [14–16](#14-enable-and-test-automatic-deployment) | GitHub and browser | Automatic releases, a rollback exercise and operator handoff |
 | [17](#17-add-production) | VM and browser | A separate production site that you update by hand |
+| [18](#18-update-production) | VM and browser | The newest tested version in production. **For an update, do only this step** |
 
 ## 1. Check the repositories
 
@@ -560,6 +561,8 @@ For schema changes follow the [database incident procedure](03-operations.md#pau
 
 Production is a second copy of ZiApp on the same VM. It has its own database, passwords, sign-in keys, network and backups. It never updates by itself. You run one command to give it the exact release that staging last verified. GitHub has no access to it.
 
+**Production already runs?** Skip this step and go to [Update production](#18-update-production).
+
 Finish steps 11–13 first, so that staging works.
 
 ### Prepare it once
@@ -700,3 +703,27 @@ The archives contain your real data and are not encrypted.
 4. Practice a restore from a copy on [a separate machine](06-backup-and-restore.md#4-prepare-a-separate-recovery-vm).
 
 **Check** — `https://invest.zorjd.com/health` shows `Healthy`. A staging account cannot sign in to production. A restore from an off-VM copy has worked. Now you can enter real data.
+
+## 18. Update production
+
+Use this step every time you want the newest version in production. Production must already run. Nothing from step 17 is needed again.
+
+1. Open `https://invest-staging.zorjd.com`, sign in and check what has changed. Production gets exactly this version. Note the version at the bottom of the menu.
+
+2. As **ziapp on the VM**:
+
+```bash
+bash /opt/ziapp/production/promote.sh
+```
+
+It shows the release from staging and the one in production. If it says that a newer staging deployment is running or failed, press Enter to cancel and look at staging first. Otherwise type `production`.
+
+On an API change it stops the production API, saves a verified backup and updates the database before starting the new version. The site does not work fully during that time.
+
+**Expected last line:** `Verified https://invest.zorjd.com and recorded current.json`
+
+If you see an error, do not run the command again. Follow [find the problem](03-operations.md#find-the-problem).
+
+3. Open `https://invest.zorjd.com` and sign in.
+
+**Expected:** the menu shows the same version as staging, and your portfolios and trades are there.
