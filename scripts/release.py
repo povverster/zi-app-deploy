@@ -6,9 +6,12 @@ import re
 import subprocess
 import sys
 import tempfile
+import time
 
 OWNER = "povverster"
 SERVICES = ("deploy", "api", "web")
+WAIT_MINUTES = 20
+BETWEEN_CHECKS = 15
 
 
 def require(condition, message):
@@ -59,12 +62,45 @@ def head(service):
     return api(service, "commits/main")["sha"]
 
 
-def select(service, sha):
-    pulls = api(service, f"commits/{sha}/pulls")
+def latest_run(service, sha):
     path = f"actions/workflows/ci.yml/runs?branch=main&event=push&head_sha={sha}&per_page=1"
     runs = api(service, path)["workflow_runs"]
-    require(runs, f"No CI for {service} at {sha}")
-    run = runs[0]
+    return runs[0] if runs else None
+
+
+def current_heads():
+    heads = {s: head(s) for s in SERVICES}
+    require(heads["deploy"] == os.environ["GITHUB_SHA"], "Deploy changed. Start a fresh deployment.")
+    return heads
+
+
+def tested_heads():
+    """After two merges close together, one app asks for a deployment while the other one is still being tested.
+    Wait for that and take over newer merges. This decides nothing: select() checks every result."""
+    deadline = time.monotonic() + WAIT_MINUTES * 60
+    answered = False
+    while True:
+        try:
+            heads = current_heads()
+            runs = {s: latest_run(s, heads[s]) for s in SERVICES}
+            # GitHub needs a moment to show the run of a new merge.
+            waiting = [s for s in SERVICES if not runs[s] or runs[s]["status"] != "completed"]
+            answered = True
+        except subprocess.CalledProcessError:
+            # A wrong token fails at once. Later one failed answer does not matter.
+            if not answered:
+                raise
+            waiting = ["an answer from GitHub"]
+        if not waiting or time.monotonic() >= deadline:
+            return heads
+        print(f"Waiting for the main CI of: {', '.join(waiting)}", file=sys.stderr, flush=True)
+        time.sleep(BETWEEN_CHECKS)
+
+
+def select(service, sha):
+    pulls = api(service, f"commits/{sha}/pulls")
+    run = latest_run(service, sha)
+    require(run, f"No CI for {service} at {sha}")
     validate(service, sha, pulls, run)
     print(f"{service}: {sha} via CI run {run['id']} attempt {run['run_attempt']}", file=sys.stderr)
     if service == "deploy":
@@ -76,8 +112,7 @@ def select(service, sha):
 
 
 def main():
-    heads = {s: head(s) for s in SERVICES}
-    require(heads["deploy"] == os.environ["GITHUB_SHA"], "Deploy changed. Start a fresh deployment.")
+    heads = tested_heads()
     release = {s: select(s, heads[s]) for s in SERVICES}
     require(all(head(s) == heads[s] for s in SERVICES), "A merge intervened. Use the newer run.")
     print(json.dumps(release))

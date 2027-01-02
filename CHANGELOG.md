@@ -36,6 +36,7 @@ Planned work and development instructions are in [AGENTS.md](AGENTS.md).
 
 ### Fixed
 
+- A staging deployment no longer turns red when you merge the API and the web app close together. It waits up to 20 minutes for the tests that still run, then deploys both. Failed tests still stop it. Waiting deployments no longer cancel each other.
 - `backup.sh` and `restore.sh` work again. Both stopped with `'ArgumentParser' object is not callable` before reaching the database. Backups made during deployments were not affected.
 
 ### Security

@@ -15,6 +15,8 @@ permissions:
 concurrency:
   group: ziapp-staging
   cancel-in-progress: false
+  # Keep every waiting run. A canceled one would turn the request of its app red.
+  queue: max
 
 jobs:
   deploy:
@@ -27,7 +29,8 @@ jobs:
         github.event.workflow_run.event == 'push' &&
         github.event.workflow_run.conclusion == 'success'))
     environment: staging
-    timeout-minutes: 30
+    # Up to 20 minutes for the tests of a merge that came right after, then 30 for the deployment.
+    timeout-minutes: 50
     runs-on: ubuntu-latest
     steps:
       - name: Check staging switch
@@ -41,7 +44,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Verify merged heads, successful CI and exact image evidence
+      - name: Wait for running CI, then verify merged heads and exact image evidence
         env:
           SOURCE_READ_TOKEN: ${{ secrets.SOURCE_READ_TOKEN }}
           DEPLOY_TOKEN: ${{ github.token }}

@@ -477,7 +477,7 @@ GitHub finds the newest tested versions by itself. The VM then downloads the ima
 
 | Message | What to do |
 | --- | --- |
-| `wait for the latest main CI to pass` | Wait for the green run in the named repository, then start again. |
+| `wait for the latest main CI to pass` | The tests in the named repository failed or took more than 20 minutes. Fix them or wait for the green run, then start again. |
 | `no valid artifacts found` or a missing artifact | The build is older than 90 days. [Refresh it](03-operations.md#retry-safely). |
 | `Permission denied (publickey)` or `Host key verification failed` | Check `SSH_PRIVATE_KEY` or `SSH_KNOWN_HOSTS` from step 10. |
 | `The current CPU is missing one or more of the following instruction sets` | Ask your VPS provider for a newer CPU type, as described in [step 6](#6-prepare-ubuntu-dns-and-docker). |
