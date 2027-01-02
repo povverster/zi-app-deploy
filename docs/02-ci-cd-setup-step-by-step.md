@@ -324,12 +324,13 @@ fi
 ```bash
 environment=staging
 site=invest-staging.zorjd.com
+site_name=${site//[.-]/_}   # invest_staging_zorjd_com, for the log folders
 port=8081
 examples=/opt/ziapp/staging/deploy/nginx
 
 fill() {
   sudo sed -e "s/__ENVIRONMENT__/$environment/g" -e "s/__SITE_DOMAIN__/$site/g" \
-    -e "s/__WEB_PORT__/$port/g" "$examples/$1" | sudo tee "/etc/nginx/sites-available/$2" >/dev/null
+    -e "s/__SITE_NAME__/$site_name/g" -e "s/__WEB_PORT__/$port/g" "$examples/$1" | sudo tee "/etc/nginx/sites-available/$2" >/dev/null
   sudo ln -sfn "/etc/nginx/sites-available/$2" "/etc/nginx/sites-enabled/$2"
 }
 
@@ -349,7 +350,22 @@ sudo certbot certonly --webroot -w /var/www/html -d "$site" -d "www.$site" \
 
 Continue only after `Successfully received certificate`.
 
-5. Create the HTTPS file.
+5. Create the log folders. nginx writes an access log and an error log to `ban-controlled`, which Fail2Ban reads, and a log of response times to `timing`. The block also adds the timing format and log rotation if the VM does not have them yet.
+
+```bash
+logs=/var/log/vhosts
+sudo install -d -o root -g www-data -m 2755 "$logs/ban-controlled" "$logs/timing"
+sudo install -d -o root -g www-data -m 2750 "$logs/ban-controlled/$site_name" "$logs/timing/$site_name"
+sudo grep -rqsE '^\s*log_format\s+timing\s' /etc/nginx/nginx.conf /etc/nginx/conf.d ||
+  sudo install -m 644 "$examples/log-format-timing.conf" /etc/nginx/conf.d/log-format-timing.conf
+sudo grep -rqs '/var/log/vhosts/' /etc/logrotate.d ||
+  sudo install -m 644 "$examples/logrotate-vhosts.conf" /etc/logrotate.d/nginx-vhosts
+ls -ld "$logs"/*/"$site_name"
+```
+
+**Expected:** two folders, both `drwxr-s---` and `root www-data`.
+
+6. Create the HTTPS file.
 
 ```bash
 fill site-https.conf.example "ziapp-$environment-https.conf"
@@ -584,12 +600,13 @@ Now set up nginx as the **VM administrator**. Create the port 80 file:
 ```bash
 environment=production
 site=invest.zorjd.com
+site_name=${site//[.-]/_}   # invest_zorjd_com, for the log folders
 port=8082
 examples=/opt/ziapp/production/deploy/nginx
 
 fill() {
   sudo sed -e "s/__ENVIRONMENT__/$environment/g" -e "s/__SITE_DOMAIN__/$site/g" \
-    -e "s/__WEB_PORT__/$port/g" "$examples/$1" | sudo tee "/etc/nginx/sites-available/$2" >/dev/null
+    -e "s/__SITE_NAME__/$site_name/g" -e "s/__WEB_PORT__/$port/g" "$examples/$1" | sudo tee "/etc/nginx/sites-available/$2" >/dev/null
   sudo ln -sfn "/etc/nginx/sites-available/$2" "/etc/nginx/sites-enabled/$2"
 }
 
@@ -604,7 +621,22 @@ sudo certbot certonly --webroot -w /var/www/html -d "$site" -d "www.$site" \
   --deploy-hook "systemctl reload nginx"
 ```
 
-After `Successfully received certificate`, create the HTTPS file:
+After `Successfully received certificate`, create the log folders. This keeps an existing timing format and log rotation:
+
+```bash
+logs=/var/log/vhosts
+sudo install -d -o root -g www-data -m 2755 "$logs/ban-controlled" "$logs/timing"
+sudo install -d -o root -g www-data -m 2750 "$logs/ban-controlled/$site_name" "$logs/timing/$site_name"
+sudo grep -rqsE '^\s*log_format\s+timing\s' /etc/nginx/nginx.conf /etc/nginx/conf.d ||
+  sudo install -m 644 "$examples/log-format-timing.conf" /etc/nginx/conf.d/log-format-timing.conf
+sudo grep -rqs '/var/log/vhosts/' /etc/logrotate.d ||
+  sudo install -m 644 "$examples/logrotate-vhosts.conf" /etc/logrotate.d/nginx-vhosts
+ls -ld "$logs"/*/"$site_name"
+```
+
+**Expected:** two folders, both `drwxr-s---` and `root www-data`.
+
+Create the HTTPS file:
 
 ```bash
 fill site-https.conf.example "ziapp-$environment-https.conf"

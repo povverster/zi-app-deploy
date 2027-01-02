@@ -30,6 +30,8 @@ Staging and production run on the same VM. The tables use staging names. For pro
 | `/opt/ziapp/staging/backups` | Default database backup folders | Maintain private off-host copies. Check restore and retention separately. |
 | `/opt/ziapp/staging/current.json`, `previous.json`, `candidate.json` | Last verified release, preceding distinct release and pending attempt | Compare with running containers after failure. Never edit to force a rollback. |
 | `/etc/nginx/sites-available/ziapp-*.conf`, `/etc/letsencrypt` | Public HTTPS sites and certificates | Edit as administrator. Run `sudo nginx -t` before every reload. Certbot renews certificates. |
+| `/var/log/vhosts/ban-controlled/invest_staging_zorjd_com` | nginx access and error logs. Production uses `invest_zorjd_com` | Read by Fail2Ban. Keep the folder, the file names and the log format. Rotated automatically. |
+| `/var/log/vhosts/timing/invest_staging_zorjd_com` | nginx log of response times. Production uses `invest_zorjd_com` | `urt=` is the time ZiApp took and `rt=` is the whole request, in seconds. Rotated automatically. |
 | Docker volumes | PostgreSQL and Data Protection keys | Preserve across upgrades. Database dumps do not include the keys. |
 
 ## Staging and production
