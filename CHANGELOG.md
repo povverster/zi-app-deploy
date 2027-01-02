@@ -17,6 +17,7 @@ Planned work and development instructions are in [AGENTS.md](AGENTS.md).
 
 ### Changed
 
+- The operations guide calls the role **Administrator**, as the website does.
 - **Breaking:** nginx on the host now handles HTTPS. The web container listens only on a loopback port and needs a web image that supports `TRUSTED_PROXY`. `compose.staging.yml` is now `compose.yml`. In `staging.env`, rename `STAGING_DOMAIN` to `SITE_DOMAIN` and add `ZIAPP_ENVIRONMENT`, `WEB_PORT` and `EDGE_PREFIX` from the example. Reinstall `receive.sh`.
 - **Breaking:** the VM folders moved from the home folder to `/opt/ziapp/staging` and `/opt/ziapp/production`. Move an existing folder with [these steps](docs/07-repository-transition.md#move-the-vm-folder-to-opt) and reinstall `receive.sh`.
 - The setup guide checks that the VM's processor supports x86-64-v2, which .NET 11 needs.
@@ -25,7 +26,7 @@ Planned work and development instructions are in [AGENTS.md](AGENTS.md).
 - The setup guide supports Ubuntu 26.04 and a VM that already hosts other sites.
 - The setup guide explains how to sign in directly as `ziapp` with a personal SSH key, separate from the restricted GitHub Actions key.
 - Steps 7–11 of the setup guide are shorter and say where to work, what to run and what to expect. You no longer download images or copy digests by hand: the first deployment does it. Public images need no GitHub token. The dispatch tokens moved to step 14, where they are first used.
-- The setup and operations guides use a separate user account for portfolios, because super administrators no longer have them.
+- The setup and operations guides use a separate user account for portfolios, because administrators no longer have them.
 - Step 12 of the setup guide uses the new **Accounts** menu name.
 - Added [steps for updating the VM](docs/03-operations.md#update-the-vm-after-a-change-on-github) after a change on GitHub, including the separate `receive.sh` copy.
 - The nginx site writes its logs to `/var/log/vhosts/ban-controlled`, where Fail2Ban can read them, and adds a log of response times in `/var/log/vhosts/timing`. The setup guide creates the folders, the log format and log rotation for staging and production.

@@ -101,14 +101,14 @@ Missing files are normal on the first deployment. For a failing service, copy it
 
 ## Create a user
 
-The website's **Create account** page is only for a signed-in super administrator. On the VM you can create any account, including the first administrator. Sign in with your administrator account, run `sudo -iu ziapp`, then:
+The website's **Create account** page is only for a signed-in administrator. On the VM you can create any account, including the first administrator. Sign in with your administrator account, run `sudo -iu ziapp`, then:
 
 ```bash
 cd /opt/ziapp/staging/deploy
 bash scripts/create-user.sh staging someone@example.com "Display Name"
 ```
 
-Add `--admin` for a super administrator. Administrators have no portfolios, so create a second account without `--admin` for your own investments. Each account needs its own email address. Add `--language Ukrainian` or `--language Russian` for another language. The script asks for the password twice without showing it. Never put the password in the command. ZiApp sends no email, so pass the password on privately. The person can change it under **My account**.
+Add `--admin` for an administrator. Administrators have no portfolios, so create a second account without `--admin` for your own investments. Each account needs its own email address. Add `--language Ukrainian` or `--language Russian` for another language. The script asks for the password twice without showing it. Never put the password in the command. ZiApp sends no email, so pass the password on privately. The person can change it under **My account**.
 
 | Message | Meaning |
 | --- | --- |
