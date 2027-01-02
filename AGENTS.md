@@ -4,6 +4,7 @@
 
 - Staging and production share one VM behind the host's nginx, which also serves unrelated sites. ZiApp publishes only loopback ports. Never stop nginx, take ports 80 or 443, or reload without `nginx -t`. The owner chose to publish the real site addresses here so that guide blocks can be pasted as they are. Keep the server's IP address, other configuration and secrets out of this repository.
 - One `compose.yml` serves both. `scripts/settings.py` loads `staging.env` or `production.env` and derives project and database names. nginx reaches Caddy through the network gateway `.1`, Caddy trusts only that address (`TRUSTED_PROXY`) and the API trusts only Caddy at `.10`. Keep all three aligned.
+- Fail2Ban on the VM reads `/var/log/vhosts/ban-controlled/*/*_access_nginx.log`. Keep that path, file name and nginx's default log format. Keep the timing log outside `ban-controlled`, because it has another format. ZiApp answers unknown addresses with its page and status 200, so the nginx site returns 444 for scanner addresses. Before adding a page, API route or public file, check that these rules do not match it.
 - Production is manual. `promote.sh`, installed at `/opt/ziapp/production/promote.sh`, deploys the release in staging's `current.json`. Do not give GitHub access to production.
 - Merge the companion web change before the first deployment. Older web images ignore `TRUSTED_PROXY` and sign-in fails behind nginx.
 - Not yet run on the VM.

@@ -28,6 +28,8 @@ Planned work and development instructions are in [AGENTS.md](AGENTS.md).
 - The setup and operations guides use a separate user account for portfolios, because super administrators no longer have them.
 - Step 12 of the setup guide uses the new **Accounts** menu name.
 - Added [steps for updating the VM](docs/03-operations.md#update-the-vm-after-a-change-on-github) after a change on GitHub, including the separate `receive.sh` copy.
+- The nginx site writes its logs to `/var/log/vhosts/ban-controlled`, where Fail2Ban can read them, and adds a log of response times in `/var/log/vhosts/timing`. The setup guide creates the folders, the log format and log rotation for staging and production.
+- The nginx site closes the connection (status 444) for addresses that only scanners ask for, such as PHP files, archives and `.env`, so Fail2Ban can count them.
 - Steps 2, 11 and 14 of the setup guide say that `AUTO_STAGING_ENABLED` must be a repository variable, not an environment variable, and what to do if it is missing.
 
 ### Fixed

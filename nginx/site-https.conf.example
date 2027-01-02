@@ -1,9 +1,10 @@
 # ZiApp on port 443. nginx handles HTTPS and forwards everything to the web container.
-# Install after the certificate exists. The setup guide fills in __ENVIRONMENT__,
-# __SITE_DOMAIN__ and __WEB_PORT__. Files in sites-enabled are inside http{}, so the zones fit here.
+# Install after the certificate and the log folders exist. The setup guide fills in __ENVIRONMENT__,
+# __SITE_DOMAIN__, __SITE_NAME__ and __WEB_PORT__. Files in sites-enabled are inside http{}, so the zones fit here.
 #
-# Do not add rules that serve or block files by extension. ZiApp's scripts and styles
-# come from the container, and Caddy inside it already sets caching and security headers.
+# Do not add rules that serve files by extension. ZiApp's scripts and styles come from
+# the container, and Caddy inside it already sets caching and security headers.
+# Do not block general names such as /settings or /config. A ZiApp page may use them.
 
 # Per visitor. The API does not limit sign-in attempts by address, so nginx does.
 limit_req_zone $binary_remote_addr zone=ziapp___ENVIRONMENT___login:1m rate=10r/m;
@@ -51,6 +52,37 @@ server {
 	# Secure cookies and sign-in depend on this line.
 	proxy_set_header X-Forwarded-Proto https;
 
+	# Reject addresses that only scanners ask for. ZiApp answers unknown addresses with its
+	# page and status 200, so without these rules Fail2Ban would not count most of them.
+
+	# Backups, databases and archives
+	location ~* \.(?:7z|xz|tgz|sql|sqlite|sqlitedb|rar|bak|tar|db|z|lz|gz|bz|bz2|zip|jar|war)(?:$|[./]) {
+		return 444;
+	}
+
+	# Hidden files
+	location ~* (?:^|/)\.(?:env|git|svn|hg|htaccess|htpasswd|vscode|DS_Store)(?:/|$) {
+		return 444;
+	}
+
+	# Settings, source and Markdown files
+	location ~* \.(?:ya?ml|ini|env|py|rb|ru|enc|toml|md|markdown)$ {
+		return 444;
+	}
+
+	# PHP and WordPress. ZiApp has neither.
+	location ~* \.(?:php\d?|phtml|phar)(?:$|/) {
+		return 444;
+	}
+	location ~* ^/(?:[^/]+/)*(?:wp-admin|wp-content|wp-includes|vendor/phpunit|phpinfo|_phpinfo)(?:/|$) {
+		return 444;
+	}
+
+	# Server status pages and folders of other frameworks
+	location ~* ^/(?:[^/]+/)*(?:server-status|server-info|settings\.json|app/config|bootstrap/cache|django|django_project|src/config|server/config|backend/config)(?:/|$) {
+		return 444;
+	}
+
 	location = /api/auth/login {
 		limit_req zone=ziapp___ENVIRONMENT___login burst=5 nodelay;
 		proxy_pass http://127.0.0.1:__WEB_PORT__;
@@ -60,6 +92,8 @@ server {
 		proxy_pass http://127.0.0.1:__WEB_PORT__;
 	}
 
-	access_log /var/log/nginx/ziapp-__ENVIRONMENT___access.log;
-	error_log /var/log/nginx/ziapp-__ENVIRONMENT___error.log warn;
+	# Fail2Ban reads ban-controlled. The timing log has another format, so it stays outside.
+	access_log /var/log/vhosts/ban-controlled/__SITE_NAME__/__SITE_NAME___access_nginx.log;
+	access_log /var/log/vhosts/timing/__SITE_NAME__/__SITE_NAME___timing_nginx.log timing;
+	error_log /var/log/vhosts/ban-controlled/__SITE_NAME__/__SITE_NAME___error_nginx.log warn;
 }

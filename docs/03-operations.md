@@ -132,6 +132,7 @@ Add `--admin` for a super administrator. Administrators have no portfolios, so c
 | Image pull denied | Check on GitHub whether both packages are public. Public images need no login. If `docker pull` still fails, run `docker logout ghcr.io` to remove an expired token. For private images [create a new token](02-ci-cd-setup-step-by-step.md#only-for-private-images-create-a-token). |
 | DB initialization or backup failure | Check disk space, PostgreSQL status and the two original database credentials. Stop retries until the cause is known. A failed backup can leave the API stopped. |
 | nginx shows 502 | nginx works and ZiApp does not answer. Check the containers of that environment and that `WEB_PORT` matches the port in the nginx site. |
+| The site does not open for one person but works for others | Fail2Ban may have banned their address. `sudo fail2ban-client banned` lists bans and `sudo fail2ban-client unban ADDRESS` removes one. |
 | Page loads but sign-in returns 429 | Too many attempts from one address. Wait a minute. |
 | Migration or health failure | Follow the recovery section. Review API and DB logs locally. Check DNS, IPv6, 80/443 reachability, certificate issuance, subnet conflicts and key volume access. |
 | Login fails after replacement | Confirm the same public HTTPS hostname, the `X-Forwarded-Proto` line in the nginx site, the `EDGE_PREFIX` addresses and the persistent `keys` volume. `create-user.sh` cannot reset a forgotten password. |
